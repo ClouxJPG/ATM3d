@@ -215,10 +215,10 @@ export class AtmosphereScene{
  }
 
  buildDomain(){
-  const w=12,h=8,d=12;this.scale={x:w/(this.grid.nx-1),y:h/(this.grid.ny-1),z:d/(this.grid.nz-1)};
-  const floorY=this.terrainHeight(0,0)+.12,box=new THREE.BoxGeometry(w,h,d);
+  const w=720,h=180,d=720;this.scale={x:w/(this.grid.nx-1),y:h/(this.grid.ny-1),z:d/(this.grid.nz-1)};
+  const floorY=-8,box=new THREE.BoxGeometry(w,h,d);
   this.box=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0x315e73,transparent:true,opacity:.62}));this.box.position.y=floorY+h/2;this.scene.add(this.box);
-  const floor=new THREE.GridHelper(12,12,0x397d83,0x649b79);floor.position.y=floorY;this.scene.add(floor);
+  const floor=new THREE.GridHelper(720,28,0x397d83,0x649b79);floor.position.y=floorY;this.scene.add(floor);
  }
 
 
@@ -246,7 +246,7 @@ export class AtmosphereScene{
  }
 
  buildSimulationClouds(){
-  this.cloudGeo=new THREE.SphereGeometry(.12,7,5);this.cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.85});
+  this.cloudGeo=new THREE.SphereGeometry(1,9,7);this.cloudMat=new THREE.MeshBasicMaterial({color:0xf4fbff,transparent:true,opacity:.78,depthWrite:false});
   this.clouds=new THREE.InstancedMesh(this.cloudGeo,this.cloudMat,this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -260,7 +260,7 @@ export class AtmosphereScene{
    const val=this.mode==="cloud"?qc*500:this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
    const visible=this.mode==="cloud"?qc>.00008:this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
    if(!visible||n>=g.n)continue;
-   const xx=(x/(g.nx-1)-.5)*12,yy=y/(g.ny-1)*8+this.terrainHeight(0,0)+1.1,zz=(z/(g.nz-1)-.5)*12,size=this.mode==="cloud"?.12+Math.min(1,val)*.32:.055+Math.min(1,val)*.1;
+   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*180,zz=(z/(g.nz-1)-.5)*720,size=this.mode==="cloud"?5+Math.min(1,val)*13:2.5+Math.min(1,val)*5;
    d.position.set(xx,yy,zz);d.scale.set(size*1.35,size*.75,size);d.updateMatrix();this.clouds.setMatrixAt(n,d.matrix);
    const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(.82,.88,.96);this.clouds.setColorAt(n,c);n++;
    if(this.mode==="wind"&&(x+y+z)%4===0&&lines<g.n){const q=lines*3;this.linePositions[q]=xx;this.linePositions[q+1]=yy;this.linePositions[q+2]=zz;this.linePositions[q+3]=xx+f.u[i]*.025;this.linePositions[q+4]=yy+f.w[i]*.025;this.linePositions[q+5]=zz+f.v[i]*.025;this.lineColors[q]=.05;this.lineColors[q+1]=.45;this.lineColors[q+2]=.65;this.lineColors[q+3]=.1;this.lineColors[q+4]=.8;this.lineColors[q+5]=1;lines++}

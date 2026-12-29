@@ -92,7 +92,7 @@ const waveUniforms={uTime:{value:0}};
 const waterMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x061b25,emissiveIntensity:.08,metalness:.12,roughness:.19,side:THREE.DoubleSide});
 waterMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=waveUniforms.uTime;
- shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;\\nvarying vec3 vRiverWorld;");
+ shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nuniform float uTime;\nvarying vec3 vRiverWorld;");
  shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
  vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;
  float t=uTime;
@@ -105,7 +105,7 @@ waterMat.onBeforeCompile=shader=>{
  transformed.y+=sin(p1)*.42+sin(p2)*.27+sin(p3)*.095+sin(p4)*.035;
  vRiverWorld=(modelMatrix*vec4(transformed,1.0)).xyz;
  `);
- shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\\nuniform float uTime;\\nvarying vec3 vRiverWorld;");
+ shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nuniform float uTime;\nvarying vec3 vRiverWorld;");
  shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
  float center=sin(vRiverWorld.z*.00125)*105.0+sin(vRiverWorld.z*.0028)*27.0;
  float edge=abs(vRiverWorld.x-center);

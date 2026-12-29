@@ -89,19 +89,39 @@ const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 const groundMat=mat(0x72ad55,0,1);
 const waveUniforms={uTime:{value:0}};
-const waterMat=new THREE.MeshStandardMaterial({color:0x168fbd,emissive:0x073047,emissiveIntensity:.12,metalness:.08,roughness:.27,side:THREE.DoubleSide});
-waterMat.onBeforeCompile=shader=>{shader.uniforms.uTime=waveUniforms.uTime;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+const waterMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x061b25,emissiveIntensity:.08,metalness:.12,roughness:.19,side:THREE.DoubleSide});
+waterMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=waveUniforms.uTime;
+ shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;\\nvarying vec3 vRiverWorld;");
+ shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
  vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;
  float t=uTime;
- float p1=wp.x*0.030+wp.z*0.010+t*1.35;
- float p2=wp.x*0.012-wp.z*0.022+t*0.92;
- float p3=wp.x*0.055+wp.z*0.034-t*1.72;
- // Gerstner displacement: horizontal particle motion plus vertical crest.
- transformed.x += cos(p1)*0.20+cos(p2)*0.12+cos(p3)*0.045;
- transformed.z += cos(p1)*0.07-cos(p2)*0.16+cos(p3)*0.055;
- transformed.y += sin(p1)*0.72+sin(p2)*0.48+sin(p3)*0.16;
- `);};
-waterMat.customProgramCacheKey=()=>"skyline-gerstner-river-v2";
+ float p1=wp.x*.026+wp.z*.012+t*1.05;
+ float p2=wp.x*.014-wp.z*.021+t*.78;
+ float p3=wp.x*.061+wp.z*.039-t*1.42;
+ float p4=wp.x*.095-wp.z*.052+t*1.9;
+ transformed.x+=cos(p1)*.24+cos(p2)*.14+cos(p3)*.055;
+ transformed.z+=cos(p1)*.09-cos(p2)*.19+cos(p4)*.045;
+ transformed.y+=sin(p1)*.42+sin(p2)*.27+sin(p3)*.095+sin(p4)*.035;
+ vRiverWorld=(modelMatrix*vec4(transformed,1.0)).xyz;
+ `);
+ shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\\nuniform float uTime;\\nvarying vec3 vRiverWorld;");
+ shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+ float center=sin(vRiverWorld.z*.00125)*105.0+sin(vRiverWorld.z*.0028)*27.0;
+ float edge=abs(vRiverWorld.x-center);
+ float ripple=sin(vRiverWorld.x*.19+vRiverWorld.z*.11+uTime*2.0)*.5+.5;
+ float glint=pow(max(0.0,sin(vRiverWorld.x*.075-vRiverWorld.z*.13+uTime*1.7)),12.0);
+ vec3 deep=vec3(.012,.105,.145);
+ vec3 shallow=vec3(.025,.31,.36);
+ vec3 waterColor=mix(shallow,deep,smoothstep(12.0,86.0,edge));
+ waterColor+=vec3(.012,.035,.038)*ripple;
+ waterColor+=vec3(.24,.34,.31)*glint*.22;
+ float foam=(1.0-smoothstep(79.0,87.0,edge))*(.25+.18*ripple);
+ waterColor=mix(waterColor,vec3(.48,.67,.65),foam*.45);
+ diffuseColor.rgb*=waterColor;
+ `);
+};
+waterMat.customProgramCacheKey=()=>"skyline-river-water-v3";
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
 const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>{const m=mat(c,.08,.86);m.map=facadeTexture;m.needsUpdate=true;return m});
 const glassMats=[0x294b60,0x416579,0x587989,0x253d50].map(c=>mat(c,.32,.2));
@@ -203,17 +223,24 @@ function buildCityChunk(ix,iz){
  const x0=ix*CHUNK,z0=iz*CHUNK,r=seeded((Math.imul(ix,73856093)^Math.imul(iz,19349663)^741)>>>0);
  // A connected street grid forms the block structure; parcels are filled by grammar-generated buildings.
  for(let k=0;k<5;k++){
-  const p=-CHUNK/2+k*CHUNK/4;
-  box(root,unitBox,roadMat,x0+p,-2,z0,13,1,CHUNK);
-  box(root,unitBox,roadMat,x0,-2,z0+p,CHUNK,1,13);
-  // Keep sidewalks on land; omit only the sections that cross the river.
-  for(const side of [-1,1]){
-   const sx=x0+p+side*9,segment=CHUNK/28;
-   for(let n=0;n<28;n++){
-    const sz=z0-CHUNK/2+(n+.5)*segment;
-    if(Math.abs(sx-riverX(sz))<98)continue;
+  const p=-CHUNK/2+k*CHUNK/4,segment=CHUNK/56;
+  // Build roads and sidewalks as short sections, never across the river.
+  for(let n=0;n<56;n++){
+   const sz=z0-CHUNK/2+(n+.5)*segment;
+   const river=riverX(sz);
+   for(const side of [-1,1]){
+    const sx=x0+p+side*9;
+    if(Math.abs(sx-river)<112)continue;
+    box(root,unitBox,roadMat,x0+p,-2,sz,13,1,segment+.2);
     box(root,unitBox,sidewalkMat,sx,-1.7,sz,3,.6,segment+.2);
    }
+  }
+  // Cross streets stop on both banks instead of passing over the water.
+  const crossZ=z0+p,across=CHUNK/56;
+  for(let n=0;n<56;n++){
+   const sx=x0-CHUNK/2+(n+.5)*across;
+   if(Math.abs(sx-riverX(crossZ))<112)continue;
+   box(root,unitBox,roadMat,sx,-2,crossZ,across+.2,1,13);
   }
  }
  for(let row=0;row<4;row++)for(let col=0;col<4;col++){

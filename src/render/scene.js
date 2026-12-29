@@ -37,7 +37,7 @@ export class AtmosphereScene{
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=360;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
   this.scene.add(new THREE.HemisphereLight(0xe9f7ff,0x596c45,2.25));
   const sun=new THREE.DirectionalLight(0xffedcf,2.9);sun.position.set(-150,210,-115);this.scene.add(sun);
-  this.buildSky();this.buildTerrain();this.buildRiver();this.buildMountains();this.buildForest();this.buildRocks();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
+  this.buildSky();this.buildTerrain();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.mode="cloud";this.update();this.render();
  }
 

@@ -285,12 +285,12 @@ export class AtmosphereScene{
       float broad=fbm(pos*.014),detail=fbm(pos*.052+vec3(4.0,1.7,-3.0)),fine=noise3(pos*.145+vec3(-7.0,3.0,8.0));
       float erosion=(broad-.5)*.22+(detail-.5)*.30+(fine-.5)*.13;
       float shape=clamp(base+erosion,0.0,1.0);
-      float density=smoothstep(.13,.62,shape)*smoothstep(.015,.16,base);
+      float density=smoothstep(.035,.24,shape)*smoothstep(.008,.075,base);
       if(density>.002){
        float silver=clamp(.62+.25*detail+.13*uv.y,0.0,1.0);
        vec3 cloudColor=mix(vec3(.29,.37,.43),vec3(.91,.94,.96),silver);
        cloudColor*=.88+.20*clamp(dot(rd,sunDir)*.5+.5,0.0,1.0);
-       float alpha=1.0-exp(-density*.032*ds);
+       float alpha=1.0-exp(-density*.048*ds);
        accum.rgb+=(1.0-accum.a)*cloudColor*alpha;accum.a+=(1.0-accum.a)*alpha;
        if(accum.a>.985)break;
       }
@@ -319,11 +319,11 @@ export class AtmosphereScene{
    for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1),gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
     const theta=g.sample(f.theta,gx,gy,gz),qv=g.sample(f.qv,gx,gy,gz),qc=Math.max(0,g.sample(f.qc,gx,gy,gz)),qi=Math.max(0,g.sample(f.qi,gx,gy,gz)),w=g.sample(f.w,gx,gy,gz),height=ny*18;
-    const pressure=1000*Math.exp(-height/8.4),qs=saturation(theta,pressure),supersaturation=Math.max(0,qv-qs),condensate=qc+qi+supersaturation*.8,buoyancyLift=.42+.58*smoothstep(-1.5,3.5,w),cloudAmount=smoothstep(.000008,.00016,condensate);
+    const pressure=1000*Math.exp(-height/8.4),qs=saturation(theta,pressure),relativeHumidity=qv/Math.max(.00001,qs),supersaturation=Math.max(0,qv-qs),condensate=qc+qi+supersaturation*.8,condensed=smoothstep(.000003,.00009,condensate),humidityCloud=smoothstep(.68,.84,relativeHumidity),buoyancyLift=.35+.65*smoothstep(-.5,2.5,w),cloudAmount=Math.max(condensed,humidityCloud*.88);
     const tSurface=g.sample(f.theta,gx,0,gz),qSurface=g.sample(f.qv,gx,0,gz),tcs=tSurface-273.15,ess=6.112*Math.exp(17.67*tcs/(243.5+tcs)),qss=.622*ess/Math.max(30,1000-ess),rh=clamp01(qSurface/Math.max(.00001,qss));
     const gamma=Math.log(Math.max(.01,rh))+17.67*tcs/(243.5+tcs),dew=243.5*gamma/(17.67-gamma),lcl=Math.max(180,Math.min(9000,125*Math.max(0,tcs-dew)));
     const cloudBase=smoothstep(lcl-220,lcl+420,height*1000),topFade=1-smoothstep(15.2,17.4,height),humiditySupport=smoothstep(.00001,qs*.98,qv);
-    const physical=cloudAmount*(.28+.72*buoyancyLift)*cloudBase*topFade*humiditySupport;
+    const physical=cloudAmount*buoyancyLift*cloudBase*topFade*Math.max(.72,humiditySupport);
     data[(z*size+y)*size+x]=Math.round(255*clamp01(physical));
    }
    this.cloudTexture.needsUpdate=true;this.cloudVolume.visible=true;this.clouds.visible=false;this.vectorLines.visible=false;return;

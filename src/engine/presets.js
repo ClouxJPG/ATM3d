@@ -1,4 +1,4 @@
-export const DEFAULTS={surfaceTemp:8,humidity:76,lapseRate:6.5,wind:8,coriolis:100};
+export const DEFAULTS={surfaceTemp:14,humidity:91,lapseRate:8.4,wind:25,coriolis:110,kind:"supercell"};
 export const PRESETS={
  unstable:{surfaceTemp:13,humidity:62,lapseRate:8.2,wind:9,coriolis:100,kind:"unstable"},
  moist:{surfaceTemp:8,humidity:96,lapseRate:7.6,wind:6,coriolis:100,kind:"moist"},

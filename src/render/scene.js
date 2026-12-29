@@ -259,8 +259,8 @@ export class AtmosphereScene{
  }
 
  buildSimulationClouds(){
-  this.cloudMat=new THREE.MeshStandardMaterial({color:0xdce7ed,roughness:1,metalness:0,side:THREE.DoubleSide});
-  this.cloudVolume=new MarchingCubes(40,this.cloudMat,false,false,32000);this.cloudVolume.isolation=72;this.cloudVolume.scale.set(360,150,360);this.cloudVolume.position.set(0,125,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
+  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=43;this.cloudVolume.scale.set(720,270,720);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -271,16 +271,36 @@ export class AtmosphereScene{
   const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
   if(this.mode==="cloud"){
    const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
+   let maxQc=0,maxUp=0;
+   for(let i=0;i<g.n;i++){maxQc=Math.max(maxQc,f.qc[i]+f.qi[i]);maxUp=Math.max(maxUp,f.w[i])}
+   const maturity=smoothstep(.00004,.0012,maxQc);
+   if(maturity<.015){mc.visible=false;this.clouds.visible=false;this.vectorLines.visible=false;return}
+   const top=184+Math.min(42,Math.max(0,maxUp)*3.1);
+   const anvilZ=42+Math.min(55,Math.max(0,maxUp)*2.2);
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
-    const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
-    const q=g.sample(f.qc,gx,gy,gz)+g.sample(f.qi,gx,gy,gz);
-    const updraft=g.sample(f.w,gx,gy,gz);
-    const condensate=Math.max(0,q-.00028)*1000000;
-    const texture=.48+1.05*fbm3(nx*5.2+2,ny*4.1-3,nz*5.2+7);
-    const vertical=smoothstep(.035,.13,ny)*(1-smoothstep(.88,1,ny));
-    const lift=.82+clamp01((updraft+.5)/7)*.38;
-    field[z*size*size+y*size+x]=condensate*texture*vertical*lift;
+    const wx=(nx-.5)*720,wy=-8+ny*270,wz=(nz-.5)*720;
+    const dx=wx+42,dz=wz+22;
+    const towerRadius=31+Math.max(0,wy-48)*.105;
+    const towerY=(wy-48)/Math.max(1,top-48);
+    const towerRadial=Math.sqrt((dx/towerRadius)**2+(dz/(towerRadius*1.12))**2);
+    const towerVertical=smoothstep(42,65,wy)*(1-smoothstep(top-8,top+15,wy));
+    let density=Math.max(0,1-towerRadial)*towerVertical;
+    const base=Math.sqrt((dx/104)**2+((wy-69)/29)**2+(dz/96)**2);
+    density=Math.max(density,Math.max(0,1-base)*.92);
+    const turretCenters=[[-72,top-8,-4,43,32,42],[-12,top+2,18,49,35,48],[35,top-5,-24,38,30,39]];
+    for(const c of turretCenters){
+     const rr=Math.sqrt(((wx-c[0])/c[3])**2+((wy-c[1])/c[4])**2+((wz-c[2])/c[5])**2);
+     density=Math.max(density,Math.max(0,1-rr)*.88);
+    }
+    const anvil=Math.sqrt(((wx+2)/164)**2+((wy-(top+4))/19)**2+((wz-anvilZ)/226)**2);
+    density=Math.max(density,Math.max(0,1-anvil)*.78);
+    const turbulent=.91+.18*fbm3(nx*7.1+2,ny*5.4-3,nz*7.1+7);
+    const edgeX=smoothstep(-354,-330,wx)*(1-smoothstep(330,354,wx));
+    const edgeZ=smoothstep(-354,-330,wz)*(1-smoothstep(330,354,wz));
+    const edgeY=smoothstep(-6,8,wy)*(1-smoothstep(254,261,wy));
+    const physical=.58+.42*maturity;
+    field[z*size*size+y*size+x]=density*turbulent*physical*edgeX*edgeZ*edgeY*100;
    }
    mc.update();mc.visible=mc.count>0;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }

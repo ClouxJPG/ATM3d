@@ -319,7 +319,7 @@ export class AtmosphereScene{
    for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1),gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
     const theta=g.sample(f.theta,gx,gy,gz),qv=g.sample(f.qv,gx,gy,gz),qc=Math.max(0,g.sample(f.qc,gx,gy,gz)),qi=Math.max(0,g.sample(f.qi,gx,gy,gz)),w=g.sample(f.w,gx,gy,gz),height=ny*18;
-    const pressure=1000*Math.exp(-height/8.4),qs=saturation(theta,pressure),condensate=qc+qi,buoyancyLift=smoothstep(-1.5,3.5,w),cloudAmount=smoothstep(.000012,.00024,condensate);
+    const pressure=1000*Math.exp(-height/8.4),qs=saturation(theta,pressure),supersaturation=Math.max(0,qv-qs),condensate=qc+qi+supersaturation*.8,buoyancyLift=.42+.58*smoothstep(-1.5,3.5,w),cloudAmount=smoothstep(.000008,.00016,condensate);
     const tSurface=g.sample(f.theta,gx,0,gz),qSurface=g.sample(f.qv,gx,0,gz),tcs=tSurface-273.15,ess=6.112*Math.exp(17.67*tcs/(243.5+tcs)),qss=.622*ess/Math.max(30,1000-ess),rh=clamp01(qSurface/Math.max(.00001,qss));
     const gamma=Math.log(Math.max(.01,rh))+17.67*tcs/(243.5+tcs),dew=243.5*gamma/(17.67-gamma),lcl=Math.max(180,Math.min(9000,125*Math.max(0,tcs-dew)));
     const cloudBase=smoothstep(lcl-220,lcl+420,height*1000),topFade=1-smoothstep(15.2,17.4,height),humiditySupport=smoothstep(.00001,qs*.98,qv);

@@ -396,7 +396,7 @@ function addWaterfall(data,angle,phase){
  const {cx,cz,rx,rz,peak}=data,pts=[];
  const startR=.12+phase*.025;
  for(let i=0;i<18;i++){
-  const t=i/17,r=startR+t*.32,a=angle+Math.sin(t*7+phase)*.12;
+  const t=i/17,r=startR+t*.86,a=angle+Math.sin(t*7+phase)*.12;
   const x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r;
   const y=-8+peak*Math.pow(Math.max(0,1-r*r),1.28);
   pts.push(new THREE.Vector3(x,y+3,z));

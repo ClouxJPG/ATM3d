@@ -44,7 +44,7 @@ export class AtmosphereScene{
   this.camera=new THREE.PerspectiveCamera(55,1,.1,5000);this.camera.position.set(48,36,82);
   const mobile=matchMedia("(max-width:850px)").matches;
   this.renderer=new THREE.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:"high-performance"});
-  this.mobile=mobile;this.renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?.65:1.2));this.renderer.setSize(host.clientWidth,host.clientHeight);
+  this.mobile=mobile;this.renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?.78:1.2));this.renderer.setSize(host.clientWidth,host.clientHeight);
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.18;
   host.appendChild(this.renderer.domElement);
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=2400;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
@@ -242,7 +242,7 @@ export class AtmosphereScene{
 
  buildSimulationClouds(){
   this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
-  const cloudResolution=this.mobile?16:28;this.cloudVolume=new MarchingCubes(cloudResolution,this.cloudMat,false,false,this.mobile?4500:16000);this.cloudVolume.isolation=19;this.cloudField=new Float32Array(this.cloudVolume.field.length);this.cloudTarget=new Float32Array(this.cloudVolume.field.length);this.cloudLcl=new Float32Array(cloudResolution*cloudResolution);this.lastCloudUpdate=0;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  const cloudResolution=this.mobile?24:32;this.cloudVolume=new MarchingCubes(cloudResolution,this.cloudMat,false,false,this.mobile?10000:26000);this.cloudVolume.isolation=17;this.cloudField=new Float32Array(this.cloudVolume.field.length);this.cloudTarget=new Float32Array(this.cloudVolume.field.length);this.cloudLcl=new Float32Array(cloudResolution*cloudResolution);this.lastCloudUpdate=0;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -271,13 +271,13 @@ export class AtmosphereScene{
     const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
-    const texture=.9+.1*Math.sin(nx*31+ny*17+nz*23)*Math.sin(nz*29-ny*13+nx*11);
+    const turbulence=fbm3(nx*13+2,ny*9-4,nz*13+7);const texture=.16+1.28*smoothstep(.30,.68,turbulence);
     const updraft=g.sample(f.w,gx,gy,gz);
     const lift=.25+.75*smoothstep(-.5,2.8,updraft);
     const dense=smoothstep(threshold,upper,condensate);
     target[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*72;
    }
-   let visiblePeak=0;for(let i=0;i<field.length;i++){this.cloudField[i]+=(target[i]-this.cloudField[i])*.24;field[i]=this.cloudField[i];if(field[i]>visiblePeak)visiblePeak=field[i]}mc.update();mc.visible=visiblePeak>mc.isolation*.72;this.clouds.visible=false;this.vectorLines.visible=false;return;
+   let visiblePeak=0;for(let i=0;i<field.length;i++){this.cloudField[i]+=(target[i]-this.cloudField[i])*.18;field[i]=this.cloudField[i];if(field[i]>visiblePeak)visiblePeak=field[i]}mc.update();mc.visible=visiblePeak>mc.isolation*.72;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }
   this.cloudVolume.visible=false;this.clouds.visible=true;
   for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){

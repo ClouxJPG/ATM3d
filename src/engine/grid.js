@@ -7,10 +7,10 @@ export class Grid3D{
  fillInitial(p){
   const f=this.fields,base=273.15+(p.surfaceTemp??8),rh=Math.max(.05,Math.min(1.02,(p.humidity??75)/100)),kind=p.kind??"unstable";
   const profiles={
-   supercell:{count:1,amplitude:2.1,radius:1750,depth:850,moisture:1.025},
-   unstable:{count:2,amplitude:1.8,radius:1550,depth:900,moisture:1.035},
-   moist:{count:3,amplitude:1.45,radius:1750,depth:950,moisture:1.055},
-   winter:{count:1,amplitude:1.05,radius:1900,depth:1000,moisture:1.015},
+   supercell:{count:1,amplitude:2.1,radius:1750,depth:850,moisture:1.22},
+   unstable:{count:2,amplitude:1.8,radius:1550,depth:900,moisture:1.19},
+   moist:{count:3,amplitude:1.45,radius:1750,depth:950,moisture:1.24},
+   winter:{count:1,amplitude:1.05,radius:1900,depth:1000,moisture:1.16},
    dry:{count:1,amplitude:1.55,radius:1450,depth:800,moisture:1.0},
    stable:{count:1,amplitude:.12,radius:1800,depth:950,moisture:1.0}
   };

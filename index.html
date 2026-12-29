@@ -157,7 +157,7 @@ function animate(){
   pitchRate=THREE.MathUtils.damp(pitchRate,py*.72,4.2,dt);
   const coordinated=-Math.sin(bankNow)*.72;
   yawRate=THREE.MathUtils.damp(yawRate,rudder*.58+coordinated,2.4,dt);
-  plane.rotateZ(rollRate*dt);plane.rotateX(pitchRate*dt);plane.rotateY(yawRate*dt);
+  plane.rotateZ(rollRate*dt);plane.rotateX(-pitchRate*dt);plane.rotateY(yawRate*dt);
   bankAngle=bankNow;
   const targetSpeed=92+throttle*205;
   speed=THREE.MathUtils.damp(speed,targetSpeed,1.0,dt);

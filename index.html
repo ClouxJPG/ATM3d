@@ -57,11 +57,11 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c5dc);scene.f
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,9000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe9f7ff,0x617b70,2.1));const sun=new THREE.DirectionalLight(0xffe6c1,2.5);sun.position.set(-500,1000,700);scene.add(sun);
-const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:true});
-const plane=new THREE.Group();scene.add(plane);
+const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:false});
+const plane=new THREE.Group();plane.scale.setScalar(1.38);scene.add(plane);
 const bodyMat=mat(0x687d8b,.55,.35),wingMat=mat(0x879ba5,.45,.4),dark=mat(0x263a48,.45,.35),canopyMat=new THREE.MeshPhysicalMaterial({color:0x183e58,metalness:.45,roughness:.12,clearcoat:1,transparent:true,opacity:.9});
 function mesh(g,m,p=plane,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
-function plate(vertices,m){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();return mesh(g,m)}
+function plate(vertices,m){let v=vertices;if(vertices.length===12){const a=vertices.slice(0,3),b=vertices.slice(3,6),c=vertices.slice(6,9),d=vertices.slice(9,12);v=[...a,...b,...c,...a,...c,...d]}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();const material=m.clone();material.side=THREE.DoubleSide;return mesh(g,material)}
 // Swept-wing single-seat jet: pointed nose, broad delta wings, twin tails, intake and twin exhausts.
 mesh(new THREE.CylinderGeometry(.48,.72,8.9,16,1),bodyMat,plane,0,0,.1).rotation.x=Math.PI/2;
 mesh(new THREE.ConeGeometry(.48,2.65,16),bodyMat,plane,0,0,-5.65).rotation.x=-Math.PI/2;
@@ -154,7 +154,7 @@ function animate(){
   const bankNow=Math.atan2(2*(plane.quaternion.w*plane.quaternion.z+plane.quaternion.x*plane.quaternion.y),1-2*(plane.quaternion.y**2+plane.quaternion.z**2));
   const bankError=targetBank-bankNow;
   rollRate=THREE.MathUtils.damp(rollRate,THREE.MathUtils.clamp(bankError*3.4,-1.35,1.35),5.5,dt);
-  pitchRate=THREE.MathUtils.damp(pitchRate,py*.72,4.2,dt);
+  pitchRate=THREE.MathUtils.damp(pitchRate,-py*.72,4.2,dt);
   const coordinated=-Math.sin(bankNow)*.72;
   yawRate=THREE.MathUtils.damp(yawRate,rudder*.58+coordinated,2.4,dt);
   plane.rotateZ(rollRate*dt);plane.rotateX(pitchRate*dt);plane.rotateY(yawRate*dt);
@@ -183,18 +183,18 @@ function animate(){
   wantedCam.copy(plane.position).addScaledVector(forward,1.9).addScaledVector(airUp,1.05);
   camAim.copy(plane.position).addScaledVector(forward,85);
  }else{
-  const back=camMode===1?31:16.5,height=camMode===1?10.5:5.8;
+  const back=camMode===1?24:10.5,height=camMode===1?8:4.1;
   const lateralG=THREE.MathUtils.clamp(-Math.sin(bankAngle)*1.15,-1.15,1.15);
   wantedCam.copy(plane.position).addScaledVector(forward,-back).addScaledVector(airUp,height)
     .addScaledVector(right,lateralG*.75).addScaledVector(airUp,-verticalG*.32).addScaledVector(forward,longitudinalG*.45);
-  camAim.copy(plane.position).addScaledVector(forward,camMode===1?65:27).addScaledVector(airUp,1.5);
+  camAim.copy(plane.position).addScaledVector(forward,camMode===1?42:19).addScaledVector(airUp,1.1);
  }
  if(!cameraReady){camPos.copy(wantedCam);smoothAim.copy(camAim);cameraReady=true}
  // Spring-damper follow: camera position trails more than its look target, with no frame-rate dependence.
- camPos.lerp(wantedCam,1-Math.exp(-(camMode===2?12:3.8)*dt));
- smoothAim.lerp(camAim,1-Math.exp(-(camMode===2?14:6.5)*dt));
+ camPos.lerp(wantedCam,1-Math.exp(-(camMode===2?12:5.2)*dt));
+ smoothAim.lerp(camAim,1-Math.exp(-(camMode===2?14:4.8)*dt));
  camera.position.copy(camPos);
- const horizonUp=new THREE.Vector3(0,1,0).lerp(airUp,camMode===2?1:.28).normalize();
+ const horizonUp=new THREE.Vector3(0,1,0).lerp(airUp,camMode===2?1:.07).normalize();
  cameraUp.lerp(horizonUp,1-Math.exp(-2.8*dt)).normalize();camera.up.copy(cameraUp);
  camera.lookAt(smoothAim);
  renderer.render(scene,camera);

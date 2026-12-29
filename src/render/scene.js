@@ -20,6 +20,18 @@ function noise2(x,z){
 function fbm(x,z){
  return noise2(x,z)*.52+noise2(x*2.03+13,z*2.03-7)*.27+noise2(x*4.1-9,z*4.1+5)*.14+noise2(x*8.2+3,z*8.2+17)*.07;
 }
+function hash3(x,y,z){const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453123;return n-Math.floor(n)}
+function noise3(x,y,z){
+ const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),fx=x-ix,fy=y-iy,fz=z-iz;
+ const u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=fz*fz*(3-2*fz);
+ const h=(a,b,c)=>hash3(ix+a,iy+b,iz+c);
+ const x00=mix(h(0,0,0),h(1,0,0),u),x10=mix(h(0,1,0),h(1,1,0),u);
+ const x01=mix(h(0,0,1),h(1,0,1),u),x11=mix(h(0,1,1),h(1,1,1),u);
+ return mix(mix(x00,x10,v),mix(x01,x11,v),w);
+}
+function fbm3(x,y,z){
+ return noise3(x,y,z)*.55+noise3(x*2.03+11,y*2.03-7,z*2.03+5)*.29+noise3(x*4.07-3,y*4.07+13,z*4.07-9)*.16;
+}
 function seeded(seed){
  let s=seed>>>0;
  return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
@@ -247,8 +259,8 @@ export class AtmosphereScene{
  }
 
  buildSimulationClouds(){
-  this.cloudMat=new THREE.MeshPhysicalMaterial({color:0xeaf3f7,roughness:1,metalness:0,transparent:true,opacity:.91,side:THREE.DoubleSide,depthWrite:false,clearcoat:.08});
-  this.cloudVolume=new MarchingCubes(32,this.cloudMat,false,false,18000);this.cloudVolume.isolation=80;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,-0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudMat=new THREE.MeshStandardMaterial({color:0xdce7ed,roughness:1,metalness:0,side:THREE.DoubleSide});
+  this.cloudVolume=new MarchingCubes(40,this.cloudMat,false,false,32000);this.cloudVolume.isolation=72;this.cloudVolume.scale.set(360,150,360);this.cloudVolume.position.set(0,125,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -260,8 +272,15 @@ export class AtmosphereScene{
   if(this.mode==="cloud"){
    const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-    const gx=x/(size-1)*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=z/(size-1)*(g.nz-1),q=g.sample(f.qc,gx,gy,gz)+g.sample(f.qi,gx,gy,gz);
-    field[z*size*size+y*size+x]=q*1000000;
+    const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
+    const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
+    const q=g.sample(f.qc,gx,gy,gz)+g.sample(f.qi,gx,gy,gz);
+    const updraft=g.sample(f.w,gx,gy,gz);
+    const condensate=Math.max(0,q-.00028)*1000000;
+    const texture=.48+1.05*fbm3(nx*5.2+2,ny*4.1-3,nz*5.2+7);
+    const vertical=smoothstep(.035,.13,ny)*(1-smoothstep(.88,1,ny));
+    const lift=.82+clamp01((updraft+.5)/7)*.38;
+    field[z*size*size+y*size+x]=condensate*texture*vertical*lift;
    }
    mc.update();mc.visible=mc.count>0;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }

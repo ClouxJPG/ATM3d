@@ -90,14 +90,14 @@ const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 const groundMat=mat(0x72ad55,0,1);
 const waveUniforms={uTime:{value:0}};
 const waterMat=new THREE.MeshStandardMaterial({color:0x168fbd,emissive:0x073047,emissiveIntensity:.12,metalness:.08,roughness:.27,side:THREE.DoubleSide});
-waterMat.onBeforeCompile=shader=>{shader.uniforms.uTime=waveUniforms.uTime;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","""#include <begin_vertex>
+waterMat.onBeforeCompile=shader=>{shader.uniforms.uTime=waveUniforms.uTime;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
  vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;
  float t=uTime;
  float w1=sin(wp.x*0.030+wp.z*0.010+t*1.35);
  float w2=sin(wp.x*0.012-wp.z*0.022+t*0.92);
  float w3=sin(wp.x*0.055+wp.z*0.034-t*1.72);
  transformed.y += w1*0.72+w2*0.48+w3*0.16;
- """);};
+ `);};
 waterMat.customProgramCacheKey=()=>"skyline-gerstner-river-v2";
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
 const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>{const m=mat(c,.08,.86);m.map=facadeTexture;m.needsUpdate=true;return m});

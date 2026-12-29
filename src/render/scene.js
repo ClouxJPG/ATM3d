@@ -242,7 +242,7 @@ export class AtmosphereScene{
 
  buildSimulationClouds(){
   this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
-  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=34;this.cloudVolume.scale.set(240,220,240);this.cloudVolume.position.set(0,102,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=34;this.cloudVolume.scale.set(130,135,130);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -274,7 +274,7 @@ export class AtmosphereScene{
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
     const gx=(.32+nx*.36)*(g.nx-1),gy=ny*(g.ny-1),gz=(.32+nz*.36)*(g.nz-1);
     const condensate=Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz));
-    const wy=-8+ny*220,base=Math.max(10,lcl[z*size+x]);
+    const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
     const texture=.78+.44*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);

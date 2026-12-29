@@ -252,7 +252,7 @@ function buildCityChunk(ix,iz){
  cityChunks.set(ix+","+iz,root);
 }
 function buildRiverChunk(iz){
- const z0=iz*CHUNK-CHUNK/2,verts=[],idx=[],rows=112,cols=8;
+ const z0=iz*CHUNK-CHUNK/2,verts=[],idx=[],rows=160,cols=32;
  for(let i=0;i<=rows;i++){const z=z0+i*CHUNK/rows,cx=riverX(z);for(let j=0;j<=cols;j++){const u=j/cols;verts.push(cx-88+u*176,-4,z)}}
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();

@@ -1,6 +1,6 @@
 const CP=1004,LV=2.5e6,LS=2.834e6,EPS=.622,G=9.81,OMEGA=7.2921e-5;
 export class AtmosphereSolver{
- constructor(g,p){this.g=g;this.params={...p};this.time=0;this.steps=0;this.project(10);g.fillInitial(p)}
+ constructor(g,p){this.g=g;this.params={...p};this.time=0;this.steps=0;g.fillInitial(p);this.project(10)}
  setParams(p){Object.assign(this.params,p)}
  saturation(T,pressure){const tc=T-273.15,ice=T<273.15,es=ice?6.112*Math.exp(22.46*tc/(tc+272.62)):6.112*Math.exp(17.67*tc/(tc+243.5));return EPS*es/Math.max(30,pressure-es)}
  pressureAt(y){return 1000*Math.exp(-(y/(this.g.ny-1)*18)/8.4)}

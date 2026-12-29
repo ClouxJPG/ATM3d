@@ -50,7 +50,7 @@ export class AtmosphereScene{
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=2400;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
   this.scene.add(new THREE.HemisphereLight(0xe9f7ff,0x596c45,2.25));
   const sun=new THREE.DirectionalLight(0xffedcf,2.9);sun.position.set(-150,210,-115);this.scene.add(sun);
-  this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildSimulationClouds();
+  this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildSun();this.buildDomain();this.buildSimulationClouds();
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.mode="cloud";this.update();this.render();
  }
 
@@ -78,42 +78,24 @@ export class AtmosphereScene{
  }
 
  buildTerrain(){
-  const size=720,segments=190,geo=new THREE.PlaneGeometry(size,size,segments,segments);geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position,colors=[],low=new THREE.Color(0x587b49),meadow=new THREE.Color(0x748c58),high=new THREE.Color(0x687a5f),rock=new THREE.Color(0x777f79),snow=new THREE.Color(0xb9c6c3),color=new THREE.Color();
-  for(let i=0;i<p.count;i++){
-   const x=p.getX(i),z=p.getZ(i),h=this.terrainHeight(x,z);
-   p.setY(i,h);
-   const dx=(this.terrainHeight(x+1.5,z)-this.terrainHeight(x-1.5,z))/3;
-   const dz=(this.terrainHeight(x,z+1.5)-this.terrainHeight(x,z-1.5))/3;
-   const slope=Math.hypot(dx,dz);
-   const patch=.91+noise2(x*.052,z*.052)*.17;
-   color.copy(low).lerp(meadow,smoothstep(-2,8,h)*.72);
-   color.lerp(high,smoothstep(12,34,h)*.72);
-   color.lerp(rock,smoothstep(.24,.82,slope)*.84+smoothstep(35,61,h)*.42);
-   color.lerp(snow,smoothstep(65,92,h)*.45);
-   color.multiplyScalar(patch);
-   colors.push(color.r,color.g,color.b);
-  }
-  geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
-  this.ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
-  this.ground.position.y=0;this.ground.receiveShadow=true;this.scene.add(this.ground);
+  const size=720,segments=100,geo=new THREE.PlaneGeometry(size,size,segments,segments);
+  geo.rotateX(-Math.PI/2);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++)p.setY(i,-8);
+  geo.computeVertexNormals();
+  this.ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x78966a,roughness:1,metalness:0}));
+  this.ground.receiveShadow=true;this.scene.add(this.ground);
  }
 
-
  buildTerrainGrid(){
-  const positions=[],extent=360,spacing=24,steps=96;
-  for(let line=-extent;line<=extent;line+=spacing){
-   for(let i=0;i<steps;i++){
-    const a=-extent+i*(extent*2/steps),b=-extent+(i+1)*(extent*2/steps);
-    const x1=line,z1=a,x2=line,z2=b;
-    positions.push(x1,this.terrainHeight(x1,z1)+.32,z1,x2,this.terrainHeight(x2,z2)+.32,z2);
-    const x3=a,z3=line,x4=b,z4=line;
-    positions.push(x3,this.terrainHeight(x3,z3)+.32,z3,x4,this.terrainHeight(x4,z4)+.32,z4);
-   }
+  const positions=[],extent=360,spacing=24;
+  for(let v=-extent;v<=extent;v+=spacing){
+   positions.push(v,-7.72,-extent,v,-7.72,extent);
+   positions.push(-extent,-7.72,v,extent,-7.72,v);
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
-  this.terrainGrid=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0x315e58,transparent:true,opacity:.27,depthWrite:false}));
-  this.terrainGrid.frustumCulled=false;this.scene.add(this.terrainGrid);
+  this.terrainGrid=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0x416b60,transparent:true,opacity:.22,depthWrite:false}));
+  this.scene.add(this.terrainGrid);
  }
 
  buildRiver(){
@@ -260,7 +242,7 @@ export class AtmosphereScene{
 
  buildSimulationClouds(){
   this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
-  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=43;this.cloudVolume.scale.set(720,270,720);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=34;this.cloudVolume.scale.set(720,270,720);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -271,38 +253,33 @@ export class AtmosphereScene{
   const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
   if(this.mode==="cloud"){
    const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
-   let maxQc=0,maxUp=0;
-   for(let i=0;i<g.n;i++){maxQc=Math.max(maxQc,f.qc[i]+f.qi[i]);maxUp=Math.max(maxUp,f.w[i])}
-   const maturity=smoothstep(.00004,.0012,maxQc);
-   if(maturity<.015){mc.visible=false;this.clouds.visible=false;this.vectorLines.visible=false;return}
-   const top=184+Math.min(42,Math.max(0,maxUp)*3.1);
-   const anvilZ=42+Math.min(55,Math.max(0,maxUp)*2.2);
+   const lcl=new Float32Array(size*size);
+   for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
+    const gx=x/(size-1)*(g.nx-1),gz=z/(size-1)*(g.nz-1);
+    const tK=g.sample(f.theta,gx,0,gz),qv=Math.max(.00001,g.sample(f.qv,gx,0,gz));
+    const tc=tK-273.15,es=6.112*Math.exp(17.67*tc/(tc+243.5)),qs=.622*es/Math.max(30,1000-es);
+    const rh=clamp01(qv/Math.max(.00001,qs));
+    const dewC=243.5*Math.log(Math.max(.01,rh))+17.67*tc;
+    const dew=dewC/(17.67-Math.log(Math.max(.01,rh)))-tc;
+    const lclMeters=Math.max(180,Math.min(9000,125*Math.max(0,tc-dew)));
+    lcl[z*size+x]=-8+lclMeters/18000*270;
+   }
+   let peak=0;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
-    const wx=(nx-.5)*720,wy=-8+ny*270,wz=(nz-.5)*720;
-    const dx=wx+42,dz=wz+22;
-    const towerRadius=31+Math.max(0,wy-48)*.105;
-    const towerY=(wy-48)/Math.max(1,top-48);
-    const towerRadial=Math.sqrt((dx/towerRadius)**2+(dz/(towerRadius*1.12))**2);
-    const towerVertical=smoothstep(42,65,wy)*(1-smoothstep(top-8,top+15,wy));
-    let density=Math.max(0,1-towerRadial)*towerVertical;
-    const base=Math.sqrt((dx/104)**2+((wy-69)/29)**2+(dz/96)**2);
-    density=Math.max(density,Math.max(0,1-base)*.92);
-    const turretCenters=[[-72,top-8,-4,43,32,42],[-12,top+2,18,49,35,48],[35,top-5,-24,38,30,39]];
-    for(const c of turretCenters){
-     const rr=Math.sqrt(((wx-c[0])/c[3])**2+((wy-c[1])/c[4])**2+((wz-c[2])/c[5])**2);
-     density=Math.max(density,Math.max(0,1-rr)*.88);
-    }
-    const anvil=Math.sqrt(((wx+2)/164)**2+((wy-(top+4))/19)**2+((wz-anvilZ)/226)**2);
-    density=Math.max(density,Math.max(0,1-anvil)*.78);
-    const turbulent=.91+.18*fbm3(nx*7.1+2,ny*5.4-3,nz*7.1+7);
-    const edgeX=smoothstep(-354,-330,wx)*(1-smoothstep(330,354,wx));
-    const edgeZ=smoothstep(-354,-330,wz)*(1-smoothstep(330,354,wz));
-    const edgeY=smoothstep(-6,8,wy)*(1-smoothstep(254,261,wy));
-    const physical=.58+.42*maturity;
-    field[z*size*size+y*size+x]=density*turbulent*physical*edgeX*edgeZ*edgeY*100;
+    const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
+    const qc=Math.max(0,g.sample(f.qc,gx,gy,gz)),qi=Math.max(0,g.sample(f.qi,gx,gy,gz));
+    const condensate=qc+qi;
+    if(condensate>peak)peak=condensate;
+    const wy=-8+ny*270,base=lcl[z*size+x];
+    const aboveLcl=smoothstep(base-2,base+5,wy);
+    const topFade=1-smoothstep(252,261,wy);
+    const edgeFade=smoothstep(-350,-326,(nx-.5)*720)*(1-smoothstep(326,350,(nx-.5)*720))*smoothstep(-350,-326,(nz-.5)*720)*(1-smoothstep(326,350,(nz-.5)*720));
+    const texture=.86+.28*fbm3(nx*6.4+2,ny*5.2-3,nz*6.4+7);
+    const density=Math.max(0,condensate-.000012)*1000000;
+    field[z*size*size+y*size+x]=density*aboveLcl*topFade*edgeFade*texture;
    }
-   mc.update();mc.visible=mc.count>0;this.clouds.visible=false;this.vectorLines.visible=false;return;
+   mc.update();mc.visible=mc.count>0&&peak>.000045;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }
   this.cloudVolume.visible=false;this.clouds.visible=true;
   for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){

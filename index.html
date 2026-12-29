@@ -130,7 +130,7 @@ let throttle=.65,pitchInput=0,yawInput=0,roll=0,paused=false;
 const cameraPosition=new THREE.Vector3(),cameraTarget=new THREE.Vector3();
 const clock=new THREE.Clock();
 const tmp=new THREE.Vector3();
-function resetFlight(){plane.position.set(0,230,0);plane.quaternion.identity();velocity.set(0,0,-125);roll=0;pitchInput=0;yawInput=0;camera.position.set(0,245,18);cameraTarget.set(0,231,-34);cameraReady=false}
+function resetFlight(){plane.position.set(0,230,0);plane.quaternion.identity();velocity.set(0,0,-125);roll=0;pitchInput=0;yawInput=0;camera.position.set(0,245,18);cameraTarget.set(0,231,-34)}
 resetFlight();
 
 const joy=document.getElementById("joy"),stick=document.getElementById("stick");

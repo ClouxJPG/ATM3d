@@ -266,18 +266,18 @@ export class AtmosphereScene{
    }
    let peak=0;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-    const nx=x/(size-1),nz=z/(size-1),radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=nz*(g.nz-1);
+    const nx=x/(size-1),nz=z/(size-1),radius=Math.hypot((nx-.5)/.20,(nz-.48)/.20),region=1-smoothstep(.88,1.35,radius);if(region<.01)continue;const gx=nx*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=nz*(g.nz-1);
     peak=Math.max(peak,Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz)));
    }
    const threshold=.000008,upper=.00012;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
-    const radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
+    const radius=Math.hypot((nx-.5)/.20,(nz-.48)/.20),region=1-smoothstep(.88,1.35,radius);if(region<.01)continue;const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
     const condensate=Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz));
     const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
-    const texture=.84+.24*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);
+    const texture=.94+.12*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);
     const updraft=g.sample(f.w,gx,gy,gz);
     const lift=.25+.75*smoothstep(-.5,2.8,updraft);
     const dense=smoothstep(threshold,upper,condensate);

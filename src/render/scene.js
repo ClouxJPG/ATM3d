@@ -4,14 +4,14 @@ import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 export class AtmosphereScene{
  constructor(host,grid){
   this.host=host;this.grid=grid;this.clock=new THREE.Clock();this.scene=new THREE.Scene();
-  this.scene.background=new THREE.Color(0x9bcce4);this.scene.fog=new THREE.FogExp2(0xc5dce3,.0025);
-  this.camera=new THREE.PerspectiveCamera(48,1,.1,900);this.camera.position.set(27,20,34);
+  this.scene.background=new THREE.Color(0x9bcce4);this.scene.fog=new THREE.FogExp2(0xc5dce3,.0015);
+  this.camera=new THREE.PerspectiveCamera(48,1,.1,900);this.camera.position.set(23,17,29);
   const mobile=matchMedia("(max-width:850px)").matches;
   this.renderer=new THREE.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:"high-performance"});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.15:1.45));this.renderer.setSize(host.clientWidth,host.clientHeight);
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.12;
   host.appendChild(this.renderer.domElement);
-  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=9;this.controls.maxDistance=260;this.controls.maxPolarAngle=Math.PI*.49;this.controls.target.set(0,7,0);
+  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=9;this.controls.maxDistance=260;this.controls.maxPolarAngle=Math.PI*.49;this.controls.target.set(0,13,0);
   this.scene.add(new THREE.HemisphereLight(0xe5f6ff,0x647b50,2.0));
   const sun=new THREE.DirectionalLight(0xffedcf,2.7);sun.position.set(-90,125,-110);this.scene.add(sun);
   this.buildSky();this.buildTerrain();this.buildMountains();this.buildForest();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
@@ -64,10 +64,10 @@ export class AtmosphereScene{
   const floor=new THREE.GridHelper(12,12,0x397d83,0x649b79);floor.position.y=.02;this.scene.add(floor);
  }
  buildCloudDeck(){
-  const geo=new THREE.SphereGeometry(1,9,7),mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
-  this.cloudDeck=new THREE.InstancedMesh(geo,mat,210);const o=new THREE.Object3D();let n=0;
-  const centers=[[-125,55,-85],[-65,62,-155],[25,57,-175],[115,53,-110],[160,64,5],[-155,58,65],[-80,68,155],[30,60,165],[145,55,120],[0,75,-15]];
-  centers.forEach((c,ci)=>{for(let j=0;j<21;j++){const x=c[0]+(Math.random()-.5)*30,y=c[1]+(Math.random()-.5)*7,z=c[2]+(Math.random()-.5)*23,r=3.5+Math.random()*5;o.position.set(x,y,z);o.scale.set(r*1.35,r*.52,r*.85);o.rotation.y=Math.random()*6.28;o.updateMatrix();this.cloudDeck.setMatrixAt(n++,o.matrix)}});
+  const geo=new THREE.SphereGeometry(1,10,7),mat=new THREE.MeshStandardMaterial({color:0xf8fcff,roughness:1});
+  this.cloudDeck=new THREE.InstancedMesh(geo,mat,420);const o=new THREE.Object3D();let n=0;
+  const centers=[[-52,27,-58],[-25,31,-88],[12,28,-96],[48,25,-67],[65,32,-28],[-66,29,8],[-43,34,65],[8,29,83],[57,27,62],[0,37,-12],[-82,38,-125],[92,36,-118]];
+  centers.forEach((c,ci)=>{for(let j=0;j<35;j++){const x=c[0]+(Math.random()-.5)*27,y=c[1]+(Math.random()-.5)*6,z=c[2]+(Math.random()-.5)*22,r=3.2+Math.random()*4.8;o.position.set(x,y,z);o.scale.set(r*1.55,r*.62,r*.95);o.rotation.y=Math.random()*6.28;o.updateMatrix();this.cloudDeck.setMatrixAt(n++,o.matrix)}});
   this.cloudDeck.count=n;this.scene.add(this.cloudDeck);
  }
  buildSimulationClouds(){
@@ -92,7 +92,7 @@ export class AtmosphereScene{
  }
  setMode(m){this.mode=m;this.update()}
  resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h)}
- resetCamera(){this.camera.position.set(27,20,34);this.controls.target.set(0,7,0);this.controls.update()}
+ resetCamera(){this.camera.position.set(23,17,29);this.controls.target.set(0,13,0);this.controls.update()}
  render(){const t=this.clock.getElapsedTime();this.cloudDeck.position.x=Math.sin(t*.012)*2;this.controls.update();this.renderer.render(this.scene,this.camera)}
  dispose(){this.resizeObserver.disconnect();this.controls.dispose();this.renderer.dispose()}
 }

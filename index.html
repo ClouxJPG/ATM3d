@@ -55,7 +55,7 @@ try{
 const THREE=await import("three"),host=document.getElementById("view");
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x65c5ed);scene.fog=new THREE.Fog(0x78c9e8,1150,5700);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,9000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=700,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.15:1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe9f7ff,0x617b70,2.1));const sun=new THREE.DirectionalLight(0xffe6c1,2.5);sun.position.set(-500,1000,700);scene.add(sun);
 const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:false});
 function makeGrainTexture(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#c9c7c0";x.fillRect(0,0,128,128);for(let i=0;i<1800;i++){const v=105+Math.random()*90;x.fillStyle="rgba("+v+","+v+","+v+","+(Math.random()*.11)+")";x.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t}
@@ -105,7 +105,7 @@ const glassMats=[0x294b60,0x416579,0x587989,0x253d50].map(c=>mat(c,.32,.2));
 const trimMats=[0xddd5c6,0x777b7b,0xaaa69e].map(c=>mat(c,.12,.72));
 const balconyMat=mat(0x515b60,.35,.55),roofMat=mat(0x686e70,.18,.8);
 const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=leafMat,lineMat=mat(0xe6dfc9,0,.9),trunkMat=mat(0x725b43,0,1);
-const unitBox=new THREE.BoxGeometry(1,1,1),cityChunks=new Map(),riverChunks=new Map(),CHUNK=560;
+const unitBox=new THREE.BoxGeometry(1,1,1),cityChunks=new Map(),riverChunks=new Map(),CHUNK=560,STREAM_RADIUS=innerWidth<700?1:2;
 function box(parent,g,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function shapeBuilding(parent,x,z,r){
@@ -193,7 +193,7 @@ function shapeBuilding(parent,x,z,r){
  if(r()>.55){box(g,unitBox,trim,0,roofY+9,0,2,10,2);box(g,unitBox,trim,0,roofY+13,0,8,.7,.7)}
  // Entrance canopy, corner piers and small landscaped frontage.
  box(g,unitBox,trim,0,podiumH+2,-d*.5-5,w*.38,1.4,8);
- for(const side of [-1,1]){const tx=side*(w*.5+9),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,2),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
+ for(const side of [-1,1]){const tx=side*(w*.5+9),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,1),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
 }
 function buildCityChunk(ix,iz){
  const root=new THREE.Group();root.name="city-chunk-"+ix+"-"+iz;scene.add(root);
@@ -210,7 +210,7 @@ function buildCityChunk(ix,iz){
   const x=x0-CHUNK/2+CHUNK/8+col*CHUNK/4+(r()-.5)*18;
   const z=z0-CHUNK/2+CHUNK/8+row*CHUNK/4+(r()-.5)*18;
   if(Math.abs(x-riverX(z))<145)continue;
-  if(r()>.88){box(root,unitBox,parkMat,x,-1,z,92,1,92);for(let t=0;t<4;t++){const tx=x+(r()-.5)*62,tz=z+(r()-.5)*62;box(root,unitBox,trunkMat,tx,4,tz,2,8,2);const c=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*3,2),parkMat);c.position.set(tx,12,tz);root.add(c)}}else shapeBuilding(root,x,z,r);
+  if(r()>.88){box(root,unitBox,parkMat,x,-1,z,92,1,92);for(let t=0;t<4;t++){const tx=x+(r()-.5)*62,tz=z+(r()-.5)*62;box(root,unitBox,trunkMat,tx,4,tz,2,8,2);const c=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*3,1),parkMat);c.position.set(tx,12,tz);root.add(c)}}else shapeBuilding(root,x,z,r);
  }
  cityChunks.set(ix+","+iz,root);
 }
@@ -223,10 +223,10 @@ function buildRiverChunk(iz){
 }
 function updateStreaming(){
  const ix=Math.floor(plane.position.x/CHUNK),iz=Math.floor(plane.position.z/CHUNK);
- for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const x=ix+dx,z=iz+dz,key=x+","+z;if(!cityChunks.has(key))buildCityChunk(x,z)}
- for(const [key,obj] of cityChunks){const [x,z]=key.split(",").map(Number);if(Math.abs(x-ix)>2||Math.abs(z-iz)>2){scene.remove(obj);obj.traverse(o=>{if(o.geometry&&o.geometry!==unitBox)o.geometry.dispose()});cityChunks.delete(key)}}
- for(let z=iz-4;z<=iz+4;z++)if(!riverChunks.has(z))buildRiverChunk(z);
- for(const [z,obj] of riverChunks)if(Math.abs(z-iz)>4){scene.remove(obj);obj.geometry.dispose();riverChunks.delete(z)}
+ for(let dz=-STREAM_RADIUS;dz<=STREAM_RADIUS;dz++)for(let dx=-STREAM_RADIUS;dx<=STREAM_RADIUS;dx++){const x=ix+dx,z=iz+dz,key=x+","+z;if(!cityChunks.has(key))buildCityChunk(x,z)}
+ for(const [key,obj] of cityChunks){const [x,z]=key.split(",").map(Number);if(Math.abs(x-ix)>STREAM_RADIUS||Math.abs(z-iz)>STREAM_RADIUS){scene.remove(obj);obj.traverse(o=>{if(o.geometry&&o.geometry!==unitBox)o.geometry.dispose()});cityChunks.delete(key)}}
+ for(let z=iz-(STREAM_RADIUS+1);z<=iz+(STREAM_RADIUS+1);z++)if(!riverChunks.has(z))buildRiverChunk(z);
+ for(const [z,obj] of riverChunks)if(Math.abs(z-iz)>STREAM_RADIUS+1){scene.remove(obj);obj.geometry.dispose();riverChunks.delete(z)}
  ground.position.x=plane.position.x;ground.position.z=plane.position.z;
 }
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.78});

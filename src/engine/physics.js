@@ -1,7 +1,7 @@
 const CP=1004,LV=2.5e6,LS=2.834e6,EPS=.622,G=9.81,OMEGA=7.2921e-5;
 export class AtmosphereSolver{
  constructor(g,p){this.g=g;this.params={...p};this.time=0;this.steps=0;g.fillInitial(p);this.project(10)}
- setParams(p){Object.assign(this.params,p)}
+ setParams(p){if(p.humidity!==undefined&&p.humidity!==this.params.humidity){const ratio=Math.max(.05,Math.min(2.5,p.humidity/Math.max(1,this.params.humidity)));for(let i=0;i<this.g.n;i++)this.g.fields.qv[i]*=ratio}Object.assign(this.params,p)}
  saturation(T,pressure){const tc=T-273.15,ice=T<273.15,es=ice?6.112*Math.exp(22.46*tc/(tc+272.62)):6.112*Math.exp(17.67*tc/(tc+243.5));return EPS*es/Math.max(30,pressure-es)}
  pressureAt(y){return 1000*Math.exp(-(y/(this.g.ny-1)*18)/8.4)}
  bound(a,k){const g=this.g;for(let z=0;z<g.nz;z++)for(let y=0;y<g.ny;y++)for(let x=0;x<g.nx;x++)if(x===0||y===0||z===0||x===g.nx-1||y===g.ny-1||z===g.nz-1){const i=g.index(x,y,z),xx=x===0?1:x===g.nx-1?x-1:x,yy=y===0?1:y===g.ny-1?y-1:y,zz=z===0?1:z===g.nz-1?z-1:z;if((k==="u"&&(x===0||x===g.nx-1))||(k==="v"&&(z===0||z===g.nz-1))||(k==="w"&&(y===0||y===g.ny-1)))a[i]=0;else a[i]=a[g.index(xx,yy,zz)]}}

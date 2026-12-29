@@ -53,10 +53,49 @@ input[type=range]{width:100%;height:19px;margin:0;accent-color:#fff;touch-action
 (async()=>{
 try{
 const THREE=await import("three"),host=document.getElementById("view");
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x65c5ed);scene.fog=new THREE.Fog(0x78c9e8,1150,5700);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xe98e72);
+scene.fog=new THREE.FogExp2(0xc98b78,.00034);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,9000);
 const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=700,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.15:1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe9f7ff,0x617b70,2.1));const sun=new THREE.DirectionalLight(0xffe6c1,2.5);sun.position.set(-500,1000,700);scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffd9c0,0x4c5360,1.55));
+const sun=new THREE.DirectionalLight(0xffb17e,2.15);
+sun.position.set(-900,260,-2600);scene.add(sun);
+
+// Layered sunset sky: cool upper atmosphere fading into rose, amber and a bright horizon.
+const skyGeo=new THREE.SphereGeometry(7800,48,32);
+const skyPos=skyGeo.attributes.position,skyColors=[];
+const skyStops=[
+ {h:-.12,c:new THREE.Color(0xe9a078)},
+ {h:.02,c:new THREE.Color(0xe58c78)},
+ {h:.16,c:new THREE.Color(0x9b7184)},
+ {h:.42,c:new THREE.Color(0x465b7b)},
+ {h:1,c:new THREE.Color(0x202e50)}
+];
+for(let i=0;i<skyPos.count;i++){
+ const h=skyPos.getY(i)/7800;
+ let k=0;while(k<skyStops.length-2&&h>skyStops[k+1].h)k++;
+ const a=skyStops[k],b=skyStops[k+1];
+ const t=THREE.MathUtils.clamp((h-a.h)/(b.h-a.h),0,1);
+ const col=a.c.clone().lerp(b.c,t);
+ skyColors.push(col.r,col.g,col.b);
+}
+skyGeo.setAttribute("color",new THREE.Float32BufferAttribute(skyColors,3));
+const sky=new THREE.Mesh(skyGeo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}));
+scene.add(sky);
+
+// Soft solar disc and broad atmospheric aureole.
+function glowTexture(inner,outer){
+ const c=document.createElement("canvas");c.width=c.height=256;
+ const x=c.getContext("2d"),g=x.createRadialGradient(128,128,2,128,128,126);
+ g.addColorStop(0,inner);g.addColorStop(.18,inner);g.addColorStop(.48,outer);g.addColorStop(1,"rgba(255,145,95,0)");
+ x.fillStyle=g;x.fillRect(0,0,256,256);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture("rgba(255,225,184,.9)","rgba(255,157,113,.22)"),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+sunGlow.scale.set(1050,1050,1);scene.add(sunGlow);
+const sunDisc=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture("rgba(255,239,205,1)","rgba(255,194,145,.96)"),transparent:true,depthWrite:false}));
+sunDisc.scale.set(190,190,1);scene.add(sunDisc);
 const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:false});
 function makeGrainTexture(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#c9c7c0";x.fillRect(0,0,128,128);for(let i=0;i<1800;i++){const v=105+Math.random()*90;x.fillStyle="rgba("+v+","+v+","+v+","+(Math.random()*.11)+")";x.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t}
 const facadeTexture=makeGrainTexture();facadeTexture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
@@ -274,7 +313,7 @@ function updateStreaming(){
  for(const [z,obj] of riverChunks)if(Math.abs(z-iz)>STREAM_RADIUS+1){scene.remove(obj);obj.geometry.dispose();riverChunks.delete(z)}
  ground.position.x=plane.position.x;ground.position.z=plane.position.z;
 }
-const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.78});
+const cloudMat=new THREE.MeshStandardMaterial({color:0xd9a99a,emissive:0x492b36,emissiveIntensity:.18,roughness:1,transparent:true,opacity:.7});
 const clouds=[];for(let i=0;i<24;i++){const c=new THREE.Group();for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(23+(i*j%23),9,7),cloudMat);puff.position.set((j-2)*22,(j%2)*8,(j%3)*15);puff.scale.set(1.55,.55,1);c.add(puff)}scene.add(c);clouds.push(c)}
 // Flight model: responsive attitude controls, coordinated turns and gentle self-level assist.
 const v=new THREE.Vector3(0,0,-145),forward=new THREE.Vector3(),up=new THREE.Vector3();
@@ -327,6 +366,9 @@ function animate(){
   if(plane.position.y>1800){plane.position.y=1800;verticalSpeed=Math.min(0,verticalSpeed)}
  }
  forward.set(0,0,-1).applyQuaternion(plane.quaternion).normalize();
+ sky.position.copy(plane.position);
+ const sunsetPos=plane.position.clone().add(new THREE.Vector3(-900,260,-2600));
+ sunGlow.position.copy(sunsetPos);sunDisc.position.copy(sunsetPos);
  const right=new THREE.Vector3(1,0,0).applyQuaternion(plane.quaternion),airUp=new THREE.Vector3(0,1,0).applyQuaternion(plane.quaternion);
  // Chase camera sits close behind and slightly above the tail. It looks FORWARD past the aircraft,
  // not backwards behind it. Acceleration gently pushes the camera opposite the aircraft's motion.

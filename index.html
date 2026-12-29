@@ -186,7 +186,7 @@ function animate(){
   forward.set(0,0,-1).applyQuaternion(plane.quaternion).normalize();
   right.set(1,0,0).applyQuaternion(plane.quaternion).normalize();
   up.set(0,1,0).applyQuaternion(plane.quaternion).normalize();
-  const liftFactor=THREE.MathUtils.clamp((speed-65)/190,0,1.35);
+  const liftFactor=THREE.MathUtils.clamp((speed/125)**2,0,1.6);
   const lift=up.clone().multiplyScalar(9.81*liftFactor*1.02);
   const gravity=new THREE.Vector3(0,-9.81,0);
   const drag=velocity.clone().multiplyScalar(-.0009*speed*(1+brake*5));
@@ -207,7 +207,7 @@ function animate(){
   cameraTarget.copy(new THREE.Vector3(0,1,-38).applyQuaternion(plane.quaternion).add(plane.position));
  }
  cameraPos.lerp(desiredPos,1-Math.exp(-(cameraMode===2?8:2.6)*dt));
- camera.position.copy(cameraPos);cameraTarget.lerp(cameraTarget.clone(),0);camera.lookAt(cameraTarget);
+ camera.position.copy(cameraPos);camera.lookAt(cameraTarget);
  camera.up.lerp(new THREE.Vector3(0,1,0).applyQuaternion(plane.quaternion),1-Math.exp(-1.7*dt)).normalize();
  renderer.render(scene,camera);
  const heading=(THREE.MathUtils.radToDeg(Math.atan2(-forward.set(0,0,-1).applyQuaternion(plane.quaternion).x,-forward.z))+360)%360;

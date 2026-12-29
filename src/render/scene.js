@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {MarchingCubes} from "three/addons/objects/MarchingCubes.js";
 
 const TAU=Math.PI*2;
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -215,7 +216,7 @@ export class AtmosphereScene{
  }
 
  buildDomain(){
-  const w=720,h=180,d=720;this.scale={x:w/(this.grid.nx-1),y:h/(this.grid.ny-1),z:d/(this.grid.nz-1)};
+  const w=720,h=270,d=720;this.scale={x:w/(this.grid.nx-1),y:h/(this.grid.ny-1),z:d/(this.grid.nz-1)};
   const floorY=-8,box=new THREE.BoxGeometry(w,h,d);
   this.box=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0x315e73,transparent:true,opacity:.62}));this.box.position.y=floorY+h/2;this.scene.add(this.box);
   const floor=new THREE.GridHelper(720,28,0x397d83,0x649b79);floor.position.y=floorY;this.scene.add(floor);
@@ -246,8 +247,9 @@ export class AtmosphereScene{
  }
 
  buildSimulationClouds(){
-  this.cloudGeo=new THREE.SphereGeometry(1,9,7);this.cloudMat=new THREE.MeshBasicMaterial({color:0xf4fbff,transparent:true,opacity:.78,depthWrite:false});
-  this.clouds=new THREE.InstancedMesh(this.cloudGeo,this.cloudMat,this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
+  this.cloudMat=new THREE.MeshPhysicalMaterial({color:0xeaf3f7,roughness:1,metalness:0,transparent:true,opacity:.91,side:THREE.DoubleSide,depthWrite:false,clearcoat:.08});
+  this.cloudVolume=new MarchingCubes(32,this.cloudMat,false,false,18000);this.cloudVolume.isolation=80;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,-0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
   this.vectorLines=new THREE.LineSegments(this.lineGeometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.8}));this.scene.add(this.vectorLines);
@@ -255,14 +257,23 @@ export class AtmosphereScene{
 
  update(){
   const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
+  if(this.mode==="cloud"){
+   const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
+   for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
+    const gx=x/(size-1)*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=z/(size-1)*(g.nz-1),q=g.sample(f.qc,gx,gy,gz)+g.sample(f.qi,gx,gy,gz);
+    field[z*size*size+y*size+x]=q*1000000;
+   }
+   mc.update();mc.visible=mc.count>0;this.clouds.visible=false;this.vectorLines.visible=false;return;
+  }
+  this.cloudVolume.visible=false;this.clouds.visible=true;
   for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){
    const i=g.index(x,y,z),qc=f.qc[i],qv=f.qv[i],speed=Math.hypot(f.u[i],f.v[i],f.w[i]);
-   const qi=f.qi[i]||0;const val=this.mode==="cloud"?(qc+qi)*900:this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
-   const visible=this.mode==="cloud"?(qc+qi)>.00011:this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
+   const qi=f.qi[i]||0;const val=this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
+   const visible=this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
    if(!visible||n>=g.n)continue;
-   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*180,zz=(z/(g.nz-1)-.5)*720,size=this.mode==="cloud"?8+Math.min(1,val)*18:2.5+Math.min(1,val)*5;
+   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*270,zz=(z/(g.nz-1)-.5)*720,size=2.5+Math.min(1,val)*5;
    d.position.set(xx,yy,zz);d.scale.set(size*1.35,size*.75,size);d.updateMatrix();this.clouds.setMatrixAt(n,d.matrix);
-   const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(qi>qc?.78:.86,qi>qc?.88:.93,1);this.clouds.setColorAt(n,c);n++;
+   const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(.42,.68,.82);this.clouds.setColorAt(n,c);n++;
    if(this.mode==="wind"&&(x+y+z)%4===0&&lines<g.n){const q=lines*3;this.linePositions[q]=xx;this.linePositions[q+1]=yy;this.linePositions[q+2]=zz;this.linePositions[q+3]=xx+f.u[i]*.025;this.linePositions[q+4]=yy+f.w[i]*.025;this.linePositions[q+5]=zz+f.v[i]*.025;this.lineColors[q]=.05;this.lineColors[q+1]=.45;this.lineColors[q+2]=.65;this.lineColors[q+3]=.1;this.lineColors[q+4]=.8;this.lineColors[q+5]=1;lines++}
   }
   this.clouds.count=n;this.clouds.instanceMatrix.needsUpdate=true;if(this.clouds.instanceColor)this.clouds.instanceColor.needsUpdate=true;
@@ -271,7 +282,7 @@ export class AtmosphereScene{
 
  setMode(m){this.mode=m;this.update()}
  resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h)}
- resetCamera(){this.camera.position.set(48,36,82);this.controls.target.set(0,16,-14);this.controls.update()}
+ resetCamera(){this.camera.position.set(48,55,92);this.controls.target.set(0,28,-14);this.controls.update()}
  render(){
   this.controls.update();this.renderer.render(this.scene,this.camera);
  }

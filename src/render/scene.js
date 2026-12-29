@@ -266,21 +266,22 @@ export class AtmosphereScene{
    }
    let peak=0;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
+    const gx=(.32+x/(size-1)*.36)*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=(.32+z/(size-1)*.36)*(g.nz-1);
+    peak=Math.max(peak,Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz)));
+   }
+   const threshold=Math.max(.000045,peak*.2),upper=Math.max(threshold*1.8,peak*.78);
+   for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
     const gx=(.32+nx*.36)*(g.nx-1),gy=ny*(g.ny-1),gz=(.32+nz*.36)*(g.nz-1);
-    const qc=Math.max(0,g.sample(f.qc,gx,gy,gz)),qi=Math.max(0,g.sample(f.qi,gx,gy,gz));
-    const condensate=qc+qi;
-    if(condensate>peak)peak=condensate;
+    const condensate=Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz));
     const wy=-8+ny*220,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
-    const edgeFade=smoothstep(-116,-104,(nx-.5)*240)*(1-smoothstep(104,116,(nx-.5)*240))*smoothstep(-116,-104,(nz-.5)*240)*(1-smoothstep(104,116,(nz-.5)*240));
     const texture=.78+.44*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);
     const updraft=g.sample(f.w,gx,gy,gz);
-    const lift=.48+.52*smoothstep(-.8,2.2,updraft);
-    const threshold=Math.max(.000045,peak*.2);
-    const dense=smoothstep(threshold,Math.max(threshold*1.8,peak*.78),condensate);
-    field[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*edgeFade*texture*72;
+    const lift=.25+.75*smoothstep(-.5,2.8,updraft);
+    const dense=smoothstep(threshold,upper,condensate);
+    field[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*72;
    }
    mc.update();mc.visible=mc.count>0&&peak>.00007;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }

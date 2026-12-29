@@ -28,13 +28,13 @@ export class AtmosphereScene{
  constructor(host,grid){
   this.host=host;this.grid=grid;this.clock=new THREE.Clock();this.scene=new THREE.Scene();
   this.scene.background=new THREE.Color(0x9bcce4);this.scene.fog=new THREE.FogExp2(0xc8d9dc,.00072);
-  this.camera=new THREE.PerspectiveCamera(55,1,.1,1400);this.camera.position.set(48,36,82);
+  this.camera=new THREE.PerspectiveCamera(55,1,.1,5000);this.camera.position.set(48,36,82);
   const mobile=matchMedia("(max-width:850px)").matches;
   this.renderer=new THREE.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:"high-performance"});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.12:1.45));this.renderer.setSize(host.clientWidth,host.clientHeight);
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.18;
   host.appendChild(this.renderer.domElement);
-  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=360;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
+  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=2400;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
   this.scene.add(new THREE.HemisphereLight(0xe9f7ff,0x596c45,2.25));
   const sun=new THREE.DirectionalLight(0xffedcf,2.9);sun.position.set(-150,210,-115);this.scene.add(sun);
   this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildSimulationClouds();
@@ -257,12 +257,12 @@ export class AtmosphereScene{
   const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
   for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){
    const i=g.index(x,y,z),qc=f.qc[i],qv=f.qv[i],speed=Math.hypot(f.u[i],f.v[i],f.w[i]);
-   const val=this.mode==="cloud"?qc*500:this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
-   const visible=this.mode==="cloud"?qc>.00008:this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
+   const qi=f.qi[i]||0;const val=this.mode==="cloud"?(qc+qi)*900:this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
+   const visible=this.mode==="cloud"?(qc+qi)>.00011:this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
    if(!visible||n>=g.n)continue;
-   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*180,zz=(z/(g.nz-1)-.5)*720,size=this.mode==="cloud"?5+Math.min(1,val)*13:2.5+Math.min(1,val)*5;
+   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*180,zz=(z/(g.nz-1)-.5)*720,size=this.mode==="cloud"?8+Math.min(1,val)*18:2.5+Math.min(1,val)*5;
    d.position.set(xx,yy,zz);d.scale.set(size*1.35,size*.75,size);d.updateMatrix();this.clouds.setMatrixAt(n,d.matrix);
-   const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(.82,.88,.96);this.clouds.setColorAt(n,c);n++;
+   const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(qi>qc?.78:.86,qi>qc?.88:.93,1);this.clouds.setColorAt(n,c);n++;
    if(this.mode==="wind"&&(x+y+z)%4===0&&lines<g.n){const q=lines*3;this.linePositions[q]=xx;this.linePositions[q+1]=yy;this.linePositions[q+2]=zz;this.linePositions[q+3]=xx+f.u[i]*.025;this.linePositions[q+4]=yy+f.w[i]*.025;this.linePositions[q+5]=zz+f.v[i]*.025;this.lineColors[q]=.05;this.lineColors[q+1]=.45;this.lineColors[q+2]=.65;this.lineColors[q+3]=.1;this.lineColors[q+4]=.8;this.lineColors[q+5]=1;lines++}
   }
   this.clouds.count=n;this.clouds.instanceMatrix.needsUpdate=true;if(this.clouds.instanceColor)this.clouds.instanceColor.needsUpdate=true;

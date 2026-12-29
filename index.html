@@ -129,7 +129,7 @@ for(let i=0;i<34;i++){const c=new THREE.Group();for(let j=0;j<5;j++){const puff=
 const v=new THREE.Vector3(0,0,-145),forward=new THREE.Vector3(),up=new THREE.Vector3();
 let throttle=.68,brake=0,rollInput=0,pitchInput=0,rudder=0,rollRate=0,pitchRate=0,yawRate=0,paused=false,camMode=0;
 let speed=145,verticalSpeed=0,bankAngle=0;
-const clock=new THREE.Clock(),camPos=new THREE.Vector3(),camAim=new THREE.Vector3(),wantedCam=new THREE.Vector3();
+const clock=new THREE.Clock(),camPos=new THREE.Vector3(),camAim=new THREE.Vector3(),wantedCam=new THREE.Vector3(),smoothAim=new THREE.Vector3(),cameraUp=new THREE.Vector3(0,1,0);let cameraReady=false,lastSpeed=speed,lastVertical=0;
 plane.position.set(0,245,1120);
 const $=id=>document.getElementById(id);
 $("throttle").addEventListener("input",e=>{throttle=+e.target.value/100;$("thrValue").textContent=e.target.value+"%";$("thrMini").textContent=e.target.value+"%"});
@@ -137,7 +137,7 @@ $("brake").addEventListener("input",e=>{brake=+e.target.value/100;$("brakeValue"
 const joy=$("joy"),knob=$("knob");let pointer=null;
 function moveStick(e){const r=joy.getBoundingClientRect(),max=r.width*.34;let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;const len=Math.hypot(dx,dy);if(len>max){dx*=max/len;dy*=max/len}knob.style.transform="translate("+dx+"px,"+dy+"px)";rollInput=THREE.MathUtils.clamp(dx/max,-1,1);pitchInput=THREE.MathUtils.clamp(-dy/max,-1,1)}
 function centerStick(){pointer=null;rollInput=0;pitchInput=0;knob.style.transform="translate(0px,0px)"}
-joy.addEventListener("pointerdown",e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);moveStick(e)});joy.addEventListener("pointermove",e=>{if(e.pointerId===pointer)moveStick(e)});joy.addEventListener("pointerup",centerStick);joy.addEventListener("pointercancel",centerStick);
+joy.addEventListener("pointerdown",e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);moveStick(e)});joy.addEventListener("pointermove",e=>{if(e.pointerId===pointer)moveStick(e)});joy.addEventListener("pointerup",centerStick);joy.addEventListener("pointercancel",centerStick);joy.addEventListener("lostpointercapture",centerStick);
 function hold(id,value){const el=$(id);const down=e=>{e.preventDefault();rudder=value;el.classList.add("active")},up=()=>{if(rudder===value)rudder=0;el.classList.remove("active")};el.addEventListener("pointerdown",down);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("pointerleave",up)}
 hold("leftYaw",-1);hold("rightYaw",1);
 $("pause").onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?"▶":"Ⅱ";$("status").textContent=paused?"PAUSED":"CITY ROUTE · FOLLOW THE RIVER"};
@@ -174,9 +174,29 @@ function animate(){
  }
  forward.set(0,0,-1).applyQuaternion(plane.quaternion).normalize();
  const right=new THREE.Vector3(1,0,0).applyQuaternion(plane.quaternion),airUp=new THREE.Vector3(0,1,0).applyQuaternion(plane.quaternion);
- if(camMode===2){wantedCam.copy(plane.position).addScaledVector(forward,1.9).addScaledVector(airUp,1.05);camAim.copy(plane.position).addScaledVector(forward,-85)}
- else{const back=camMode===1?42:27,height=camMode===1?14:8;wantedCam.copy(plane.position).addScaledVector(forward,-back).addScaledVector(airUp,height);camAim.copy(plane.position).addScaledVector(forward,camMode===1?-55:-42).addScaledVector(airUp,2)}
- if(camPos.lengthSq()===0)camPos.copy(wantedCam);camPos.lerp(wantedCam,1-Math.exp(-(camMode===2?10:2.2)*dt));camera.position.copy(camPos);camera.up.lerp(airUp,1-Math.exp(-1.6*dt)).normalize();camera.lookAt(camAim);
+ // Chase camera sits close behind and slightly above the tail. It looks FORWARD past the aircraft,
+ // not backwards behind it. Acceleration gently pushes the camera opposite the aircraft's motion.
+ const longitudinalG=THREE.MathUtils.clamp((speed-lastSpeed)/Math.max(dt,.001)/9.81,-1.2,1.2);
+ const verticalG=THREE.MathUtils.clamp((verticalSpeed-lastVertical)/Math.max(dt,.001)/9.81,-1.2,1.2);
+ lastSpeed=speed;lastVertical=verticalSpeed;
+ if(camMode===2){
+  wantedCam.copy(plane.position).addScaledVector(forward,1.9).addScaledVector(airUp,1.05);
+  camAim.copy(plane.position).addScaledVector(forward,85);
+ }else{
+  const back=camMode===1?31:16.5,height=camMode===1?10.5:5.8;
+  const lateralG=THREE.MathUtils.clamp(-Math.sin(bankAngle)*1.15,-1.15,1.15);
+  wantedCam.copy(plane.position).addScaledVector(forward,-back).addScaledVector(airUp,height)
+    .addScaledVector(right,lateralG*.75).addScaledVector(airUp,-verticalG*.32).addScaledVector(forward,longitudinalG*.45);
+  camAim.copy(plane.position).addScaledVector(forward,camMode===1?65:27).addScaledVector(airUp,1.5);
+ }
+ if(!cameraReady){camPos.copy(wantedCam);smoothAim.copy(camAim);cameraReady=true}
+ // Spring-damper follow: camera position trails more than its look target, with no frame-rate dependence.
+ camPos.lerp(wantedCam,1-Math.exp(-(camMode===2?12:3.8)*dt));
+ smoothAim.lerp(camAim,1-Math.exp(-(camMode===2?14:6.5)*dt));
+ camera.position.copy(camPos);
+ const horizonUp=new THREE.Vector3(0,1,0).lerp(airUp,camMode===2?1:.28).normalize();
+ cameraUp.lerp(horizonUp,1-Math.exp(-2.8*dt)).normalize();camera.up.copy(cameraUp);
+ camera.lookAt(smoothAim);
  renderer.render(scene,camera);
  const heading=(THREE.MathUtils.radToDeg(Math.atan2(-forward.x,-forward.z))+360)%360;
  $("speed").textContent=Math.round(speed*3.6);$("alt").textContent=Math.round(plane.position.y);$("heading").textContent=String(Math.round(heading)).padStart(3,"0")+"°";$("vs").textContent=(verticalSpeed>=0?"+":"")+Math.round(verticalSpeed);$("bank").textContent=Math.round(bankAngle*57.2958)+"°";

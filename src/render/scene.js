@@ -37,7 +37,7 @@ export class AtmosphereScene{
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=360;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
   this.scene.add(new THREE.HemisphereLight(0xe9f7ff,0x596c45,2.25));
   const sun=new THREE.DirectionalLight(0xffedcf,2.9);sun.position.set(-150,210,-115);this.scene.add(sun);
-  this.buildSky();this.buildTerrain();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
+  this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.mode="cloud";this.update();this.render();
  }
 
@@ -84,6 +84,23 @@ export class AtmosphereScene{
   geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
   this.ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
   this.ground.position.y=0;this.ground.receiveShadow=true;this.scene.add(this.ground);
+ }
+
+
+ buildTerrainGrid(){
+  const positions=[],extent=360,spacing=24,steps=96;
+  for(let line=-extent;line<=extent;line+=spacing){
+   for(let i=0;i<steps;i++){
+    const a=-extent+i*(extent*2/steps),b=-extent+(i+1)*(extent*2/steps);
+    const x1=line,z1=a,x2=line,z2=b;
+    positions.push(x1,this.terrainHeight(x1,z1)+.32,z1,x2,this.terrainHeight(x2,z2)+.32,z2);
+    const x3=a,z3=line,x4=b,z4=line;
+    positions.push(x3,this.terrainHeight(x3,z3)+.32,z3,x4,this.terrainHeight(x4,z4)+.32,z4);
+   }
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  this.terrainGrid=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0x315e58,transparent:true,opacity:.27,depthWrite:false}));
+  this.terrainGrid.frustumCulled=false;this.scene.add(this.terrainGrid);
  }
 
  buildRiver(){
@@ -204,25 +221,27 @@ export class AtmosphereScene{
   const floor=new THREE.GridHelper(12,12,0x397d83,0x649b79);floor.position.y=floorY;this.scene.add(floor);
  }
 
+
  buildCloudDeck(){
   const centers=[
-   [-47,54,-32,23,15],[-4,62,-78,25,17],[43,55,-38,22,14],
-   [91,65,-118,29,19],[-100,67,-135,27,18],[8,49,43,19,13],[-155,63,-60,24,17]
+   [4,55,-12,32,22],[-38,61,-82,35,25],[62,58,-118,34,24],
+   [-92,65,-164,39,27],[116,68,-218,42,30],[-8,60,55,30,22]
   ];
-  const total=centers.reduce((sum,c)=>sum+23,0),geo=new THREE.SphereGeometry(1,14,10);
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.97,metalness:0});
+  const perCluster=30,total=centers.length*perCluster,geo=new THREE.SphereGeometry(1,18,12);
+  const mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.96,depthWrite:false});
   this.cloudDeck=new THREE.InstancedMesh(geo,mat,total);this.cloudDeck.frustumCulled=false;
   const o=new THREE.Object3D(),rnd=seeded(44021);let n=0;
   for(let c=0;c<centers.length;c++){
    const [cx,cy,cz,spreadX,spreadZ]=centers[c];
-   for(let j=0;j<23;j++){
+   for(let j=0;j<perCluster;j++){
     const angle=rnd()*TAU,radius=Math.sqrt(rnd()),x=cx+Math.cos(angle)*radius*spreadX,z=cz+Math.sin(angle)*radius*spreadZ;
-    const r=4.2+rnd()*5.6,y=cy+(1-radius)*4+(rnd()-.5)*4+(j%5===0?2.5:0);
-    o.position.set(x,y,z);o.scale.set(r*(1.15+rnd()*.5),r*(.58+rnd()*.25),r*(.95+rnd()*.45));o.rotation.y=rnd()*TAU;o.updateMatrix();this.cloudDeck.setMatrixAt(n,o.matrix);
-    const shade=.86+rnd()*.18,cloudColor=new THREE.Color(j%4===0?0xe0e9ee:0xf8fcff).multiplyScalar(shade);this.cloudDeck.setColorAt(n,cloudColor);n++;
+    const r=7.5+rnd()*10.5,y=cy+(1-radius)*8+(rnd()-.5)*7+(j%6===0?5:0);
+    o.position.set(x,y,z);o.scale.set(r*(1.15+rnd()*.65),r*(.55+rnd()*.32),r*(.9+rnd()*.55));o.rotation.y=rnd()*TAU;o.updateMatrix();this.cloudDeck.setMatrixAt(n,o.matrix);
+    const shade=.91+rnd()*.09;this.cloudDeck.setColorAt(n,new THREE.Color(j%5===0?0xdce9f2:0xffffff).multiplyScalar(shade));n++;
    }
   }
-  this.cloudDeck.count=n;this.cloudDeck.instanceMatrix.needsUpdate=true;if(this.cloudDeck.instanceColor)this.cloudDeck.instanceColor.needsUpdate=true;
+  this.cloudDeck.count=n;this.cloudDeck.instanceMatrix.needsUpdate=true;
+  if(this.cloudDeck.instanceColor)this.cloudDeck.instanceColor.needsUpdate=true;
   this.scene.add(this.cloudDeck);
  }
 

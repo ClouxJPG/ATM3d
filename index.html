@@ -89,111 +89,47 @@ const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 const groundMat=mat(0x72ad55,0,1);
 const waveUniforms={uTime:{value:0}};
-const WATER_LEVEL=-4;
-const reflectionSize=innerWidth<700?512:1024;
-const reflectionTarget=new THREE.WebGLRenderTarget(reflectionSize,reflectionSize,{minFilter:THREE.LinearFilter,maxFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,stencilBuffer:false});
-reflectionTarget.texture.generateMipmaps=false;
-const mirrorCamera=new THREE.PerspectiveCamera();
-const reflectionMatrix=new THREE.Matrix4();
-const reflectionBias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-const reflectionUniforms={tReflection:{value:reflectionTarget.texture},uReflectionMatrix:{value:new THREE.Matrix4()}};
-const reflectionWaterMeshes=[];
-let reflectionFrame=0;
-function renderWaterReflection(){
- const direction=new THREE.Vector3(),mirrorUp=new THREE.Vector3();
- mirrorCamera.position.copy(camera.position);mirrorCamera.position.y=2*WATER_LEVEL-camera.position.y;
- camera.getWorldDirection(direction);direction.y*=-1;mirrorUp.copy(camera.up);mirrorUp.y*=-1;mirrorCamera.up.copy(mirrorUp);
- mirrorCamera.position.addScaledVector(direction,1);mirrorCamera.lookAt(mirrorCamera.position.clone().add(direction));mirrorCamera.position.addScaledVector(direction,-1);
- mirrorCamera.near=camera.near;mirrorCamera.far=camera.far;mirrorCamera.fov=camera.fov;mirrorCamera.aspect=camera.aspect;mirrorCamera.updateProjectionMatrix();mirrorCamera.updateMatrixWorld(true);
- reflectionMatrix.copy(reflectionBias).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);reflectionUniforms.uReflectionMatrix.value.copy(reflectionMatrix);
- for(const water of reflectionWaterMeshes)water.visible=false;
- const oldTarget=renderer.getRenderTarget();renderer.setRenderTarget(reflectionTarget);renderer.clear();renderer.render(scene,mirrorCamera);renderer.setRenderTarget(oldTarget);
- for(const water of reflectionWaterMeshes)water.visible=true;
-}
 const waterMat=new THREE.MeshStandardMaterial({
- color:0xffffff,emissive:0x06131b,emissiveIntensity:.055,
- metalness:.16,roughness:.22,side:THREE.DoubleSide
+ color:0x167b91,emissive:0x062b36,emissiveIntensity:.22,
+ metalness:.12,roughness:.27,side:THREE.DoubleSide
 });
 waterMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=waveUniforms.uTime;
- shader.uniforms.tReflection=reflectionUniforms.tReflection;
- shader.uniforms.uReflectionMatrix=reflectionUniforms.uReflectionMatrix;
  shader.vertexShader=shader.vertexShader.replace("#include <common>",`#include <common>
  uniform float uTime;
  varying vec3 vRiverWorld;
- varying vec4 vReflectionCoord;
- uniform mat4 uReflectionMatrix;
  vec3 gerstnerPoint(vec3 p,float t){
   vec3 q=p;
-  float a1=.34,k1=.19,dx1=.82,dz1=.57,s1=1.15;
-  float a2=.21,k2=.31,dx2=-.48,dz2=.88,s2=.86;
-  float a3=.43,k3=.105,dx3=.98,dz3=.18,s3=.72;
-  float a4=.095,k4=.48,dx4=-.72,dz4=.69,s4=1.62;
-  float f1=k1*(dx1*p.x+dz1*p.z)-s1*t;
-  float f2=k2*(dx2*p.x+dz2*p.z)-s2*t;
-  float f3=k3*(dx3*p.x+dz3*p.z)-s3*t;
-  float f4=k4*(dx4*p.x+dz4*p.z)-s4*t;
-  q.x+=.48*a1*dx1*cos(f1)+.38*a2*dx2*cos(f2)+.32*a3*dx3*cos(f3)+.22*a4*dx4*cos(f4);
-  q.z+=.48*a1*dz1*cos(f1)+.38*a2*dz2*cos(f2)+.32*a3*dz3*cos(f3)+.22*a4*dz4*cos(f4);
-  q.y+=a1*sin(f1)+a2*sin(f2)+a3*sin(f3)+a4*sin(f4);
+  float f1=.19*(.82*p.x+.57*p.z)-1.15*t;
+  float f2=.31*(-.48*p.x+.88*p.z)-.86*t;
+  float f3=.105*(.98*p.x+.18*p.z)-.72*t;
+  float f4=.48*(-.72*p.x+.69*p.z)-1.62*t;
+  q.x+=.16*cos(f1)-.04*cos(f2)-.14*cos(f3)-.015*cos(f4);
+  q.z+=.11*cos(f1)+.07*cos(f2)+.04*cos(f3)+.014*cos(f4);
+  q.y+=.34*sin(f1)+.21*sin(f2)+.43*sin(f3)+.095*sin(f4);
   return q;
- }
- vec3 gerstnerNormal(vec3 p,float t){
-  float a1=.34,k1=.19,dx1=.82,dz1=.57;
-  float a2=.21,k2=.31,dx2=-.48,dz2=.88;
-  float a3=.43,k3=.105,dx3=.98,dz3=.18;
-  float a4=.095,k4=.48,dx4=-.72,dz4=.69;
-  float f1=k1*(dx1*p.x+dz1*p.z)-1.15*t;
-  float f2=k2*(dx2*p.x+dz2*p.z)-.86*t;
-  float f3=k3*(dx3*p.x+dz3*p.z)-.72*t;
-  float f4=k4*(dx4*p.x+dz4*p.z)-1.62*t;
-  float h1=.48*a1*k1*sin(f1),h2=.38*a2*k2*sin(f2);
-  float h3=.32*a3*k3*sin(f3),h4=.22*a4*k4*sin(f4);
-  vec3 tx=vec3(1.0-h1*dx1*dx1-h2*dx2*dx2-h3*dx3*dx3-h4*dx4*dx4,
-   a1*k1*dx1*cos(f1)+a2*k2*dx2*cos(f2)+a3*k3*dx3*cos(f3)+a4*k4*dx4*cos(f4),
-   -h1*dx1*dz1-h2*dx2*dz2-h3*dx3*dz3-h4*dx4*dz4);
-  vec3 tz=vec3(-h1*dx1*dz1-h2*dx2*dz2-h3*dx3*dz3-h4*dx4*dz4,
-   a1*k1*dz1*cos(f1)+a2*k2*dz2*cos(f2)+a3*k3*dz3*cos(f3)+a4*k4*dz4*cos(f4),
-   1.0-h1*dz1*dz1-h2*dz2*dz2-h3*dz3*dz3-h4*dz4*dz4);
-  return normalize(cross(tz,tx));
  }`);
- shader.vertexShader=shader.vertexShader.replace("#include <beginnormal_vertex>",`vec3 objectNormal=gerstnerNormal(position,uTime);`);
  shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`vec3 transformed=gerstnerPoint(position,uTime);
  vRiverWorld=(modelMatrix*vec4(transformed,1.0)).xyz;`);
- shader.vertexShader=shader.vertexShader.replace("#include <worldpos_vertex>",`#include <worldpos_vertex>
- vReflectionCoord=uReflectionMatrix*worldPosition;`);
  shader.fragmentShader=shader.fragmentShader.replace("#include <common>",`#include <common>
  uniform float uTime;
- varying vec3 vRiverWorld;
- uniform sampler2D tReflection;
- varying vec4 vReflectionCoord;`);
+ varying vec3 vRiverWorld;`);
  shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
  float center=sin(vRiverWorld.z*.00125)*105.0+sin(vRiverWorld.z*.0028)*27.0;
  float edge=abs(vRiverWorld.x-center);
- float broad=sin(vRiverWorld.x*.075+vRiverWorld.z*.035+uTime*.8)*.5+.5;
- float fine=sin(vRiverWorld.x*.31-vRiverWorld.z*.22+uTime*2.7)*.5+.5;
- float streak=pow(max(0.0,sin(vRiverWorld.x*.105+vRiverWorld.z*.17-uTime*1.35)),13.0);
- vec3 deep=vec3(.008,.075,.105);
- vec3 mid=vec3(.018,.205,.245);
- vec3 shallow=vec3(.045,.30,.34);
- vec3 waterColor=mix(shallow,mid,smoothstep(8.0,48.0,edge));
- waterColor=mix(waterColor,deep,smoothstep(55.0,88.0,edge)*.72);
- waterColor+=vec3(.012,.026,.03)*broad+vec3(.006,.014,.017)*fine;
- waterColor+=vec3(.34,.43,.42)*streak*.32;
- float shoreFoam=(1.0-smoothstep(80.0,88.0,edge))*(.22+.22*fine);
- waterColor=mix(waterColor,vec3(.48,.62,.60),shoreFoam*.34);
- vec2 reflectionUV=vReflectionCoord.xy/max(vReflectionCoord.w,.0001);
- vec2 distortion=vec2(sin(vRiverWorld.x*.075+vRiverWorld.z*.035+uTime*.8),cos(vRiverWorld.z*.061-vRiverWorld.x*.028+uTime*.67))*.0035;
- vec3 reflected=texture2D(tReflection,clamp(reflectionUV+distortion,vec2(.002),vec2(.998))).rgb;
- float facing=clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0);
- float fresnel=.12+.88*pow(1.0-facing,4.0);
- vec3 waterBase=waterColor;
- vec3 reflectionColor=reflected*vec3(.88,.97,1.04);
- waterColor=mix(waterBase,reflectionColor,fresnel*.92);
- waterColor+=vec3(.035,.065,.075)*streak*.42;
+ float broad=sin(vRiverWorld.x*.052+vRiverWorld.z*.027+uTime*.65)*.5+.5;
+ float fine=sin(vRiverWorld.x*.19-vRiverWorld.z*.14+uTime*1.7)*.5+.5;
+ float glint=pow(max(0.0,sin(vRiverWorld.x*.083+vRiverWorld.z*.13-uTime*.9)),18.0);
+ vec3 deep=vec3(.008,.065,.09);
+ vec3 mid=vec3(.018,.19,.23);
+ vec3 shallow=vec3(.055,.32,.35);
+ vec3 waterColor=mix(shallow,mid,smoothstep(7.0,48.0,edge));
+ waterColor=mix(waterColor,deep,smoothstep(54.0,88.0,edge)*.72);
+ waterColor+=vec3(.018,.035,.038)*broad+vec3(.008,.018,.02)*fine;
+ waterColor+=vec3(.38,.49,.48)*glint*.38;
  diffuseColor.rgb*=waterColor;`);
 };
-waterMat.customProgramCacheKey=()=>"skyline-gerstner-planar-reflection-v5";
+waterMat.customProgramCacheKey=()=>"skyline-gerstner-stable-water-v6";
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
 const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>{const m=mat(c,.08,.86);m.map=facadeTexture;m.needsUpdate=true;return m});
 const glassMats=[0x294b60,0x416579,0x587989,0x253d50].map(c=>mat(c,.32,.2));
@@ -328,14 +264,14 @@ function buildRiverChunk(iz){
  for(let i=0;i<=rows;i++){const z=z0+i*CHUNK/rows,cx=riverX(z);for(let j=0;j<=cols;j++){const u=j/cols;verts.push(cx-88+u*176,-4,z)}}
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
- const water=new THREE.Mesh(geo,waterMat);water.frustumCulled=true;scene.add(water);reflectionWaterMeshes.push(water);riverChunks.set(iz,water);
+ const water=new THREE.Mesh(geo,waterMat);water.frustumCulled=true;scene.add(water);riverChunks.set(iz,water);
 }
 function updateStreaming(){
  const ix=Math.floor(plane.position.x/CHUNK),iz=Math.floor(plane.position.z/CHUNK);
  for(let dz=-STREAM_RADIUS;dz<=STREAM_RADIUS;dz++)for(let dx=-STREAM_RADIUS;dx<=STREAM_RADIUS;dx++){const x=ix+dx,z=iz+dz,key=x+","+z;if(!cityChunks.has(key))buildCityChunk(x,z)}
  for(const [key,obj] of cityChunks){const [x,z]=key.split(",").map(Number);if(Math.abs(x-ix)>STREAM_RADIUS||Math.abs(z-iz)>STREAM_RADIUS){scene.remove(obj);obj.traverse(o=>{if(o.geometry&&o.geometry!==unitBox)o.geometry.dispose()});cityChunks.delete(key)}}
  for(let z=iz-(STREAM_RADIUS+1);z<=iz+(STREAM_RADIUS+1);z++)if(!riverChunks.has(z))buildRiverChunk(z);
- for(const [z,obj] of riverChunks)if(Math.abs(z-iz)>STREAM_RADIUS+1){scene.remove(obj);obj.geometry.dispose();const ri=reflectionWaterMeshes.indexOf(obj);if(ri>=0)reflectionWaterMeshes.splice(ri,1);riverChunks.delete(z)}
+ for(const [z,obj] of riverChunks)if(Math.abs(z-iz)>STREAM_RADIUS+1){scene.remove(obj);obj.geometry.dispose();riverChunks.delete(z)}
  ground.position.x=plane.position.x;ground.position.z=plane.position.z;
 }
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.78});
@@ -415,7 +351,6 @@ function animate(){
  const horizonUp=new THREE.Vector3(0,1,0).lerp(airUp,camMode===2?1:.07).normalize();
  cameraUp.lerp(horizonUp,1-Math.exp(-2.8*dt)).normalize();camera.up.copy(cameraUp);
  camera.lookAt(smoothAim);
- if((reflectionFrame++%(innerWidth<700?2:1))===0)renderWaterReflection();
  renderer.render(scene,camera);
  const heading=(THREE.MathUtils.radToDeg(Math.atan2(-forward.x,-forward.z))+360)%360;
  $("speed").textContent=Math.round(speed*3.6);$("alt").textContent=Math.round(plane.position.y);$("heading").textContent=String(Math.round(heading)).padStart(3,"0")+"°";$("vs").textContent=(verticalSpeed>=0?"+":"")+Math.round(verticalSpeed);$("bank").textContent=Math.round(bankAngle*57.2958)+"°";

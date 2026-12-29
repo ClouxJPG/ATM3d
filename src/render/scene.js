@@ -259,8 +259,8 @@ export class AtmosphereScene{
     const tK=g.sample(f.theta,gx,0,gz),qv=Math.max(.00001,g.sample(f.qv,gx,0,gz));
     const tc=tK-273.15,es=6.112*Math.exp(17.67*tc/(tc+243.5)),qs=.622*es/Math.max(30,1000-es);
     const rh=clamp01(qv/Math.max(.00001,qs));
-    const dewC=243.5*Math.log(Math.max(.01,rh))+17.67*tc;
-    const dew=dewC/(17.67-Math.log(Math.max(.01,rh)))-tc;
+    const gamma=Math.log(Math.max(.01,rh))+17.67*tc/(243.5+tc);
+    const dew=243.5*gamma/(17.67-gamma);
     const lclMeters=Math.max(180,Math.min(9000,125*Math.max(0,tc-dew)));
     lcl[z*size+x]=-8+lclMeters/18000*270;
    }

@@ -58,6 +58,10 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,9000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe9f7ff,0x617b70,2.1));const sun=new THREE.DirectionalLight(0xffe6c1,2.5);sun.position.set(-500,1000,700);scene.add(sun);
 const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:false});
+function makeGrainTexture(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#c9c7c0";x.fillRect(0,0,128,128);for(let i=0;i<1800;i++){const v=105+Math.random()*90;x.fillStyle="rgba("+v+","+v+","+v+","+(Math.random()*.11)+")";x.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t}
+const facadeTexture=makeGrainTexture();facadeTexture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+function makeLeafTexture(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#315b35";x.fillRect(0,0,128,128);const colors=["#426f3c","#568448","#6d9650","#315d38","#789b54","#274e32"];for(let i=0;i<850;i++){x.fillStyle=colors[(Math.random()*colors.length)|0];x.globalAlpha=.5+Math.random()*.5;x.beginPath();x.ellipse(Math.random()*128,Math.random()*128,2+Math.random()*5,1+Math.random()*3,Math.random()*Math.PI,0,Math.PI*2);x.fill()}x.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const leafMat=new THREE.MeshStandardMaterial({color:0xffffff,map:makeLeafTexture(),roughness:1,metalness:0});
 const plane=new THREE.Group();plane.scale.setScalar(1.38);scene.add(plane);
 const bodyMat=mat(0x687d8b,.55,.35),wingMat=mat(0x879ba5,.45,.4),dark=mat(0x263a48,.45,.35),canopyMat=new THREE.MeshPhysicalMaterial({color:0x183e58,metalness:.45,roughness:.12,clearcoat:1,transparent:true,opacity:.9});
 function mesh(g,m,p=plane,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
@@ -83,13 +87,24 @@ const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),
 
 // Infinite procedural city: streamed chunks + shape grammar architecture.
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
-const groundMat=mat(0x72ad55,0,1),waterMat=new THREE.MeshStandardMaterial({color:0x087fb5,emissive:0x06324a,emissiveIntensity:.18,metalness:.16,roughness:.2,side:THREE.DoubleSide});
+const groundMat=mat(0x72ad55,0,1);
+const waveUniforms={uTime:{value:0}};
+const waterMat=new THREE.MeshStandardMaterial({color:0x168fbd,emissive:0x073047,emissiveIntensity:.12,metalness:.08,roughness:.27,side:THREE.DoubleSide});
+waterMat.onBeforeCompile=shader=>{shader.uniforms.uTime=waveUniforms.uTime;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","""#include <begin_vertex>
+ vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;
+ float t=uTime;
+ float w1=sin(wp.x*0.030+wp.z*0.010+t*1.35);
+ float w2=sin(wp.x*0.012-wp.z*0.022+t*0.92);
+ float w3=sin(wp.x*0.055+wp.z*0.034-t*1.72);
+ transformed.y += w1*0.72+w2*0.48+w3*0.16;
+ """);};
+waterMat.customProgramCacheKey=()=>"skyline-gerstner-river-v2";
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
-const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>mat(c,.08,.86));
+const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>{const m=mat(c,.08,.86);m.map=facadeTexture;m.needsUpdate=true;return m});
 const glassMats=[0x294b60,0x416579,0x587989,0x253d50].map(c=>mat(c,.32,.2));
 const trimMats=[0xddd5c6,0x777b7b,0xaaa69e].map(c=>mat(c,.12,.72));
 const balconyMat=mat(0x515b60,.35,.55),roofMat=mat(0x686e70,.18,.8);
-const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=mat(0x39a85b,0,1),lineMat=mat(0xe6dfc9,0,.9),trunkMat=mat(0x725b43,0,1);
+const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=leafMat,lineMat=mat(0xe6dfc9,0,.9),trunkMat=mat(0x725b43,0,1);
 const unitBox=new THREE.BoxGeometry(1,1,1),cityChunks=new Map(),riverChunks=new Map(),CHUNK=560;
 function box(parent,g,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
@@ -178,7 +193,7 @@ function shapeBuilding(parent,x,z,r){
  if(r()>.55){box(g,unitBox,trim,0,roofY+9,0,2,10,2);box(g,unitBox,trim,0,roofY+13,0,8,.7,.7)}
  // Entrance canopy, corner piers and small landscaped frontage.
  box(g,unitBox,trim,0,podiumH+2,-d*.5-5,w*.38,1.4,8);
- for(const side of [-1,1]){const tx=side*(w*.5+9),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,1),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
+ for(const side of [-1,1]){const tx=side*(w*.5+9),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,2),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
 }
 function buildCityChunk(ix,iz){
  const root=new THREE.Group();root.name="city-chunk-"+ix+"-"+iz;scene.add(root);
@@ -195,15 +210,16 @@ function buildCityChunk(ix,iz){
   const x=x0-CHUNK/2+CHUNK/8+col*CHUNK/4+(r()-.5)*18;
   const z=z0-CHUNK/2+CHUNK/8+row*CHUNK/4+(r()-.5)*18;
   if(Math.abs(x-riverX(z))<145)continue;
-  if(r()>.88){box(root,unitBox,parkMat,x,-1,z,92,1,92);for(let t=0;t<4;t++){const tx=x+(r()-.5)*62,tz=z+(r()-.5)*62;box(root,unitBox,trunkMat,tx,4,tz,2,8,2);const c=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*3,1),parkMat);c.position.set(tx,12,tz);root.add(c)}}else shapeBuilding(root,x,z,r);
+  if(r()>.88){box(root,unitBox,parkMat,x,-1,z,92,1,92);for(let t=0;t<4;t++){const tx=x+(r()-.5)*62,tz=z+(r()-.5)*62;box(root,unitBox,trunkMat,tx,4,tz,2,8,2);const c=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*3,2),parkMat);c.position.set(tx,12,tz);root.add(c)}}else shapeBuilding(root,x,z,r);
  }
  cityChunks.set(ix+","+iz,root);
 }
 function buildRiverChunk(iz){
- const z0=iz*CHUNK-CHUNK/2,verts=[],idx=[],steps=28;
- for(let i=0;i<=steps;i++){const z=z0+i*CHUNK/steps,x=riverX(z);verts.push(x-88,-4,z,x+88,-4,z);if(i<steps){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}}
+ const z0=iz*CHUNK-CHUNK/2,verts=[],idx=[],rows=112,cols=8;
+ for(let i=0;i<=rows;i++){const z=z0+i*CHUNK/rows,cx=riverX(z);for(let j=0;j<=cols;j++){const u=j/cols;verts.push(cx-88+u*176,-4,z)}}
+ for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
- const water=new THREE.Mesh(geo,waterMat);scene.add(water);riverChunks.set(iz,water);
+ const water=new THREE.Mesh(geo,waterMat);water.frustumCulled=true;scene.add(water);riverChunks.set(iz,water);
 }
 function updateStreaming(){
  const ix=Math.floor(plane.position.x/CHUNK),iz=Math.floor(plane.position.z/CHUNK);
@@ -237,7 +253,7 @@ $("reset").onclick=()=>{plane.position.set(0,245,1120);plane.quaternion.identity
 $("camera").onclick=e=>{camMode=(camMode+1)%3;e.currentTarget.textContent=["CAM 3P","CAM WIDE","CAM COCKPIT"][camMode]};
 const keys={};addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 function animate(){
- requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);waveUniforms.uTime.value+=dt;
  if(!paused){
   const kRoll=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0),kPitch=(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0);
   const rx=kRoll||rollInput,py=kPitch||pitchInput;

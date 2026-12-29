@@ -116,6 +116,8 @@ const waterMat=new THREE.MeshStandardMaterial({
 });
 waterMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=waveUniforms.uTime;
+ shader.uniforms.tReflection=reflectionUniforms.tReflection;
+ shader.uniforms.uReflectionMatrix=reflectionUniforms.uReflectionMatrix;
  shader.vertexShader=shader.vertexShader.replace("#include <common>",`#include <common>
  uniform float uTime;
  varying vec3 vRiverWorld;

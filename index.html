@@ -53,9 +53,9 @@ input[type=range]{width:100%;height:19px;margin:0;accent-color:#fff;touch-action
 (async()=>{
 try{
 const THREE=await import("three"),host=document.getElementById("view");
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c5dc);scene.fog=new THREE.Fog(0x91c5dc,950,5200);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x65c5ed);scene.fog=new THREE.Fog(0x78c9e8,1150,5700);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,9000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe9f7ff,0x617b70,2.1));const sun=new THREE.DirectionalLight(0xffe6c1,2.5);sun.position.set(-500,1000,700);scene.add(sun);
 const mat=(c,m=.1,r=.7)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,flatShading:false});
 const plane=new THREE.Group();plane.scale.setScalar(1.38);scene.add(plane);
@@ -84,13 +84,13 @@ const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),
 // River corridor with curved banks, park strips, roads and dense varied city blocks.
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 function riverMesh(width,y,material){const verts=[],idx=[],steps=180;for(let i=0;i<=steps;i++){const z=3200-i*35,x=riverX(z);verts.push(x-width/2,y,z,x+width/2,y,z);if(i<steps){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,material);scene.add(m);return m}
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),mat(0x829c79,0,1));ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
-riverMesh(158,-4,new THREE.MeshStandardMaterial({color:0x347f9c,metalness:.2,roughness:.22,side:THREE.DoubleSide}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),mat(0x72ad55,0,1));ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
+riverMesh(158,-4,new THREE.MeshStandardMaterial({color:0x087fb5,emissive:0x06324a,emissiveIntensity:.18,metalness:.16,roughness:.2,side:THREE.DoubleSide}));
 riverMesh(174,-4.8,new THREE.MeshStandardMaterial({color:0x789b7b,roughness:1,side:THREE.DoubleSide})); // narrow banks under water edge
 // City base roads, blocks and towers. Buildings are grouped by district and avoid the river corridor.
-const buildingMats=[0xe8d8bd,0xd7c7b1,0xb9cbd0,0x9fb8c4,0xd9b7a2,0xb9c6a5,0xe2c6d2,0x9eaccb,0xc7d7d2,0xd9d0a8].map(c=>mat(c,.04,.78));
-const glassMats=[0x4c91b4,0x6da9c0,0x426b91,0x8ab9c5,0x557c9c].map(c=>mat(c,.28,.24));
-const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=mat(0x668d68,0,1),lineMat=mat(0xe6dfc9,0,.9);
+const buildingMats=[0xffc66d,0xf2a36b,0x78c9e8,0x5ca7d1,0xff8f9c,0x9bd66f,0xc69cff,0x829fff,0x6ed9c5,0xffdf70].map(c=>mat(c,.04,.78));
+const glassMats=[0x168fd0,0x36b8db,0x245db2,0x55d4e5,0x477fe0].map(c=>mat(c,.28,.24));
+const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=mat(0x39a85b,0,1),lineMat=mat(0xe6dfc9,0,.9);
 let seed=741;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
 function box(parent,g,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
 const unitBox=new THREE.BoxGeometry(1,1,1);
@@ -109,7 +109,7 @@ for(let z=2700;z>-2900;z-=145){
    else {for(let floor=1;floor<Math.floor(h/9);floor++){box(district,unitBox,glassMats[(floor+lane)%3],x,h-floor*9,zz-d*.505,w*.72,1.8,.7)}}
    if(rnd()>.58)box(district,unitBox,mat(0x89978d,0,1),x,h+2,zz,w*.45,3,d*.4);
    // little street trees along the block frontage
-   for(let t=0;t<3;t++){const tx=x+(t-1)*w*.32;const trunk=mesh(new THREE.CylinderGeometry(1.1,1.4,8,5),mat(0x725b43),district,tx,4,zz+d*.62);const crown=mesh(new THREE.IcosahedronGeometry(6+rnd()*3,1),mat(0x477957,0,1),district,tx,11,zz+d*.62);crown.scale.y=1.15}
+   for(let t=0;t<3;t++){const tx=x+(t-1)*w*.32;const trunk=mesh(new THREE.CylinderGeometry(1.1,1.4,8,5),mat(0x725b43),district,tx,4,zz+d*.62);const crown=mesh(new THREE.IcosahedronGeometry(6+rnd()*3,1),mat(0x25a94d,0,1),district,tx,11,zz+d*.62);crown.scale.y=1.15}
   }
  }
  // Green riverfront park bands
@@ -135,7 +135,7 @@ const $=id=>document.getElementById(id);
 $("throttle").addEventListener("input",e=>{throttle=+e.target.value/100;$("thrValue").textContent=e.target.value+"%";$("thrMini").textContent=e.target.value+"%"});
 $("brake").addEventListener("input",e=>{brake=+e.target.value/100;$("brakeValue").textContent=e.target.value+"%"});
 const joy=$("joy"),knob=$("knob");let pointer=null;
-function moveStick(e){const r=joy.getBoundingClientRect(),max=r.width*.34;let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;const len=Math.hypot(dx,dy);if(len>max){dx*=max/len;dy*=max/len}knob.style.transform="translate("+dx+"px,"+dy+"px)";rollInput=THREE.MathUtils.clamp(dx/max,-1,1);pitchInput=THREE.MathUtils.clamp(-dy/max,-1,1)}
+function moveStick(e){const r=joy.getBoundingClientRect(),max=r.width*.34;let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;const len=Math.hypot(dx,dy);if(len>max){dx*=max/len;dy*=max/len}knob.style.transform="translate("+dx+"px,"+dy+"px)";rollInput=THREE.MathUtils.clamp(dx/max,-1,1);pitchInput=THREE.MathUtils.clamp(dy/max,-1,1)}
 function centerStick(){pointer=null;rollInput=0;pitchInput=0;knob.style.transform="translate(0px,0px)"}
 joy.addEventListener("pointerdown",e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);moveStick(e)});joy.addEventListener("pointermove",e=>{if(e.pointerId===pointer)moveStick(e)});joy.addEventListener("pointerup",centerStick);joy.addEventListener("pointercancel",centerStick);joy.addEventListener("lostpointercapture",centerStick);
 function hold(id,value){const el=$(id);const down=e=>{e.preventDefault();rudder=value;el.classList.add("active")},up=()=>{if(rudder===value)rudder=0;el.classList.remove("active")};el.addEventListener("pointerdown",down);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("pointerleave",up)}

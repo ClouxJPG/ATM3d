@@ -157,7 +157,7 @@ function animate(){
   const turnRate=-yawInput*0.72;
   roll=THREE.MathUtils.damp(roll,turnRate,.9,dt);
   plane.rotateZ(roll*dt*2.1);
-  plane.rotateX(-pitchInput*.62*dt);
+  plane.rotateX(pitchInput*.62*dt);
   plane.rotateY(-yawInput*.48*dt);
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(plane.quaternion);
   const targetSpeed=95+throttle*210;

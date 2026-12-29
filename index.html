@@ -85,40 +85,100 @@ const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 const groundMat=mat(0x72ad55,0,1),waterMat=new THREE.MeshStandardMaterial({color:0x087fb5,emissive:0x06324a,emissiveIntensity:.18,metalness:.16,roughness:.2,side:THREE.DoubleSide});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);
-const buildingMats=[0xffc66d,0xf2a36b,0x78c9e8,0x5ca7d1,0xff8f9c,0x9bd66f,0xc69cff,0x829fff,0x6ed9c5,0xffdf70].map(c=>mat(c,.04,.78));
-const glassMats=[0x168fd0,0x36b8db,0x245db2,0x55d4e5,0x477fe0].map(c=>mat(c,.28,.24));
+const buildingMats=[0xb8b4aa,0x9d9b96,0xc8c1b4,0x8e9697,0xb7a99a,0xd0c8b9,0x777f82].map(c=>mat(c,.08,.86));
+const glassMats=[0x294b60,0x416579,0x587989,0x253d50].map(c=>mat(c,.32,.2));
+const trimMats=[0xddd5c6,0x777b7b,0xaaa69e].map(c=>mat(c,.12,.72));
+const balconyMat=mat(0x515b60,.35,.55),roofMat=mat(0x686e70,.18,.8);
 const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=mat(0x39a85b,0,1),lineMat=mat(0xe6dfc9,0,.9),trunkMat=mat(0x725b43,0,1);
 const unitBox=new THREE.BoxGeometry(1,1,1),cityChunks=new Map(),riverChunks=new Map(),CHUNK=560;
 function box(parent,g,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function shapeBuilding(parent,x,z,r){
  const g=new THREE.Group();g.position.set(x,0,z);parent.add(g);
- const w=48+r()*38,d=48+r()*38,h=55+r()*150,style=Math.floor(r()*5),facade=buildingMats[Math.floor(r()*buildingMats.length)],glass=glassMats[Math.floor(r()*glassMats.length)];
- // Grammar: LOT -> PODIUM + (SLAB | SETBACK TOWER | TWIN TOWERS | STEPPED BLOCK | COURTYARD MASS).
- const podiumH=style===3?Math.min(24,h*.28):Math.min(13,h*.2);
- box(g,unitBox,sidewalkMat,0,podiumH/2,0,w+8,podiumH,d+8);
- box(g,unitBox,facade,0,podiumH+(h-podiumH)/2,0,w,h-podiumH,d);
- if(style===1||style===3){
-  const tiers=style===1?3:2;let y=podiumH,tw=w,td=d;
-  for(let k=0;k<tiers;k++){const th=(h-podiumH)/tiers;tw*=.78;td*=.82;y+=th/2;box(g,unitBox,facade,(k%2?1:-1)*w*.035,y,(k%2?-1:1)*d*.025,tw,th,td);y+=th/2}
+ const w=52+r()*42,d=48+r()*38,h=58+r()*154,style=Math.floor(r()*6);
+ const facade=buildingMats[Math.floor(r()*buildingMats.length)],glass=glassMats[Math.floor(r()*glassMats.length)],trim=trimMats[Math.floor(r()*trimMats.length)];
+ // Shape grammar: parcel -> podium -> massing rule -> facade bay grammar -> crown/roof grammar.
+ // Massing rules: slab, setbacks, twin wings, perimeter courtyard, articulated tower, mixed-use base.
+ const podiumH=style===5?Math.min(20,h*.3):Math.min(12,h*.18);
+ box(g,unitBox,sidewalkMat,0,podiumH/2,0,w+10,podiumH,d+10);
+ let masses=[];
+ if(style===1||style===4){
+  let yy=podiumH,ww=w,dd=d;const count=style===1?3:4;
+  for(let k=0;k<count;k++){const hh=(h-podiumH)/count;ww*=style===1?.83:.9;dd*=style===1?.84:.91;const ox=(k%2?1:-1)*w*.035,oz=(k%2?-1:1)*d*.025;
+   box(g,unitBox,facade,ox,yy+hh/2,oz,ww,hh,dd);masses.push({x:ox,z:oz,w:ww,d:dd,y:yy,h:hh});yy+=hh}
  }else if(style===2){
-  box(g,unitBox,facade,-w*.22,podiumH+(h-podiumH)*.48,0,w*.42,h-podiumH,d*.78);
-  box(g,unitBox,facade,w*.22,podiumH+(h-podiumH)*.38,0,w*.42,(h-podiumH)*.8,d*.78);
- }else if(style===4){
-  box(g,unitBox,facade,0,podiumH+(h-podiumH)*.5,0,w*.72,(h-podiumH)*.94,d*.72);
+  for(const side of [-1,1]){const ww=w*.43,hh=(h-podiumH)*(side===1?.88:1);const ox=side*w*.22;box(g,unitBox,facade,ox,podiumH+hh/2,0,ww,hh,d*.82);masses.push({x:ox,z:0,w:ww,d:d*.82,y:podiumH,h:hh})}
+ }else if(style===3){
+  box(g,unitBox,facade,0,podiumH+(h-podiumH)/2,0,w,h-podiumH,d);
+  box(g,unitBox,facade,0,podiumH+(h-podiumH)*.55,0,w*.68,(h-podiumH)*.9,d*.68);
+  masses.push({x:0,z:0,w:w*.68,d:d*.68,y:podiumH+(h-podiumH)*.1,h:(h-podiumH)*.9});
+ }else{
+  box(g,unitBox,facade,0,podiumH+(h-podiumH)/2,0,w,h-podiumH,d);
+  masses.push({x:0,z:0,w,d,y:podiumH,h:h-podiumH});
  }
- // Repeated facade grammar: horizontal floor bands + vertical window modules.
- const floors=Math.max(3,Math.floor(h/11)),cols=Math.max(3,Math.floor(w/11));
- for(let f=1;f<floors;f++){
-  const yy=podiumH+(h-podiumH)*f/floors;
-  box(g,unitBox,glass,0,yy,-d*.505,w*.78,.95,.8);
-  if(cols>4)for(let c=1;c<cols;c++)box(g,unitBox,glass,-w*.39+c*w*.78/cols,yy+4,-d*.505,1.25,4,.85);
+ // Podium storefronts: dark glazing, stone piers, canopy and a continuous cornice.
+ const shopCount=6;
+ for(let side=0;side<4;side++){
+  const front=side===0||side===1,sgn=(side===0||side===2)?-1:1;
+  const span=front?w:d,dep=front?d:w;
+  for(let i=0;i<shopCount;i++){
+   const along=-span*.42+i*span*.168;
+   const px=front?along:sgn*(dep/2+.12),pz=front?sgn*(dep/2+.12):along;
+   box(g,unitBox,glass,px,podiumH*.48,pz,front?span*.125:.7,podiumH*.62,front?.65:span*.125);
+   box(g,unitBox,trim,px-span*.067,podiumH*.48,pz,front?1.8:.7,podiumH*.72,front?.7:1.8);
+  }
+  box(g,unitBox,trim,front?0:sgn*(dep/2+.8),podiumH*.94,front?sgn*(dep/2+.8):0,front?w+3:1.5,1.8,front?1.5:d+3);
  }
- // Crown grammar: roof cap, mechanical penthouse or antenna.
- box(g,unitBox,glass,0,h+1.2,0,w*.42,2.4,d*.42);
- if(r()>.42){box(g,unitBox,sidewalkMat,0,h+5,0,w*.24,5,d*.24);if(r()>.5)box(g,unitBox,glass,0,h+12,0,1.3,14,1.3)}
- // Corner trees and small frontage plaza.
- for(const s of [-1,1]){const tx=s*(w*.5+7),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,1),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
+ // Facade bay grammar. Each elevation receives recessed glazing, stone reveals,
+ // lintels, sills, mullions and selected projecting balconies.
+ const windowFrame=mat(0x4c5558,.35,.5),windowPane=glass;
+ const frameGeo=new THREE.BoxGeometry(1,1,1),paneGeo=new THREE.BoxGeometry(1,1,1);
+ const frames=[],panes=[],slabs=[],rails=[],fins=[];
+ for(const mass of masses){
+  const floors=Math.max(3,Math.floor(mass.h/10.5)),cols=Math.max(3,Math.floor(mass.w/12));
+  const bayW=mass.w/(cols+1),bayH=mass.h/(floors+1);
+  for(let face=0;face<4;face++){
+   const isFront=face<2,sign=(face===0||face===2)?-1:1;
+   const surface=isFront?mass.d/2:mass.w/2;
+   for(let row=0;row<floors;row++)for(let col=0;col<cols;col++){
+    const yy=mass.y+bayH*(row+1),along=-((isFront?mass.w:mass.d)/2)+bayW*(col+1);
+    const px=mass.x+(isFront?along:sign*(surface+.16)),pz=mass.z+(isFront?sign*(surface+.16):along);
+    const ww=bayW*.62,wh=bayH*.58;
+    panes.push([px,yy,pz,isFront?ww:.55,wh,isFront?.55:ww]);
+    // Deep reveal frame, projecting sill and lintel.
+    frames.push([px-ww*.54,yy,pz,isFront?.55:1.0,wh+1.6,isFront?1.0:.55],[px+ww*.54,yy,pz,isFront?.55:1.0,wh+1.6,isFront?1.0:.55]);
+    frames.push([px,yy-wh*.56,pz,isFront?ww+2:1.0,1.5,isFront?1.0:ww+2],[px,yy+wh*.56,pz,isFront?ww+2:1.0,1.5,isFront?1.0:ww+2]);
+    if(row%3===1&&col%2===0&&r()>.28){
+     const out=sign*(isFront?1:1);
+     slabs.push([px,yy-wh*.68,pz+ (isFront?out:0),isFront?ww+3:3,1.1,isFront?2.8:ww+3]);
+     rails.push([px,yy-wh*.22,pz+(isFront?out*1.35:0),isFront?ww+2:.8,2.1,isFront?.55:ww+2]);
+    }
+   }
+   // Vertical pilasters articulate the elevation and frame each bay group.
+   for(let c=0;c<=cols;c++){const along=-((isFront?mass.w:mass.d)/2)+c*bayW;
+    fins.push([mass.x+(isFront?along:sign*(surface+.22)),mass.y+mass.h/2,mass.z+(isFront?sign*(surface+.22):along),isFront?1.8:.9,mass.h,isFront?.9:1.8]);
+   }
+  }
+  // Strong floor bands and a cornice give the mass a readable architectural rhythm.
+  for(let row=1;row<=floors;row++){const yy=mass.y+bayH*row;
+   for(let face=0;face<4;face++){const isFront=face<2,sign=(face===0||face===2)?-1:1;
+    box(g,unitBox,trim,mass.x,yy,mass.z+(isFront?sign*(mass.d/2+.2):0),isFront?mass.w+1.5:.9,.65,isFront?.9:mass.d+1.5);
+    if(!isFront)box(g,unitBox,trim,mass.x+sign*(mass.w/2+.2),yy,mass.z,.9,.65,mass.d+1.5);
+   }
+  }
+  box(g,unitBox,trim,mass.x,mass.y+mass.h+.5,mass.z,mass.w+2,1.2,mass.d+2);
+ }
+ function instanced(items,geo,material){if(!items.length)return;const im=new THREE.InstancedMesh(geo,material,items.length),o=new THREE.Object3D();items.forEach((v,i)=>{o.position.set(v[0],v[1],v[2]);o.scale.set(v[3],v[4],v[5]);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.instanceMatrix.needsUpdate=true;g.add(im)}
+ instanced(panes,paneGeo,glass);instanced(frames,frameGeo,windowFrame);instanced(slabs,frameGeo,roofMat);instanced(rails,frameGeo,balconyMat);instanced(fins,frameGeo,trim);
+ // Roof grammar: parapet, rooftop plant, lift core, vents and antenna.
+ const roofY=h;
+ for(let side=0;side<4;side++){const front=side<2,sgn=(side===0||side===2)?-1:1;box(g,unitBox,trim,front?0:sgn*(w/2),roofY+2,front?sgn*(d/2):0,front?w+2:2,4,front?2:d+2)}
+ box(g,unitBox,roofMat,-w*.18,roofY+4,0,w*.28,8,d*.32);
+ for(let k=0;k<4;k++){const vx=(r()-.5)*w*.55,vz=(r()-.5)*d*.55;box(g,unitBox,roofMat,vx,roofY+2,vz,5,4,5)}
+ if(r()>.55){box(g,unitBox,trim,0,roofY+9,0,2,10,2);box(g,unitBox,trim,0,roofY+13,0,8,.7,.7)}
+ // Entrance canopy, corner piers and small landscaped frontage.
+ box(g,unitBox,trim,0,podiumH+2,-d*.5-5,w*.38,1.4,8);
+ for(const side of [-1,1]){const tx=side*(w*.5+9),tz=d*.58;box(g,unitBox,trunkMat,tx,4,tz,2.2,8,2.2);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(6+r()*2,1),parkMat);crown.position.set(tx,12,tz);g.add(crown)}
 }
 function buildCityChunk(ix,iz){
  const root=new THREE.Group();root.name="city-chunk-"+ix+"-"+iz;scene.add(root);

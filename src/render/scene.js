@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
-import {MarchingCubes} from "three/addons/objects/MarchingCubes.js";
 
 const TAU=Math.PI*2;
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -241,59 +240,92 @@ export class AtmosphereScene{
  }
 
  buildSimulationClouds(){
-  this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
-  const cloudResolution=this.mobile?24:32;this.cloudVolume=new MarchingCubes(cloudResolution,this.cloudMat,false,false,this.mobile?10000:26000);this.cloudVolume.isolation=17;this.cloudField=new Float32Array(this.cloudVolume.field.length);this.cloudTarget=new Float32Array(this.cloudVolume.field.length);this.cloudLcl=new Float32Array(cloudResolution*cloudResolution);this.lastCloudUpdate=0;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
-  this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
-  const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
-  this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
-  this.vectorLines=new THREE.LineSegments(this.lineGeometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.8}));this.scene.add(this.vectorLines);
+  const size=this.mobile?32:48,data=new Uint8Array(size*size*size);
+  this.cloudTexture=new THREE.Data3DTexture(data,size,size,size);
+  this.cloudTexture.format=THREE.RedFormat;this.cloudTexture.type=THREE.UnsignedByteType;
+  this.cloudTexture.minFilter=THREE.LinearFilter;this.cloudTexture.magFilter=THREE.LinearFilter;
+  this.cloudTexture.wrapS=THREE.ClampToEdgeWrapping;this.cloudTexture.wrapT=THREE.ClampToEdgeWrapping;this.cloudTexture.wrapR=THREE.ClampToEdgeWrapping;
+  this.cloudTexture.unpackAlignment=1;this.cloudTexture.generateMipmaps=false;this.cloudTexture.needsUpdate=true;
+  const steps=this.mobile?52:76;
+  const vertexShader=`
+   varying vec3 vWorld;
+   void main(){vec4 world=modelMatrix*vec4(position,1.0);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}
+  `;
+  let fragmentShader=`
+   precision highp float;precision highp sampler3D;
+   uniform sampler3D uCloud;uniform vec3 uBoxMin;uniform vec3 uBoxMax;
+   varying vec3 vWorld;
+   float hash31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+   float noise3(vec3 p){
+    vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+    float n000=hash31(i),n100=hash31(i+vec3(1,0,0)),n010=hash31(i+vec3(0,1,0)),n110=hash31(i+vec3(1,1,0));
+    float n001=hash31(i+vec3(0,0,1)),n101=hash31(i+vec3(1,0,1)),n011=hash31(i+vec3(0,1,1)),n111=hash31(i+vec3(1,1,1));
+    return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);
+   }
+   float fbm(vec3 p){
+    float n=0.0,a=.56;n+=noise3(p)*a;p=p*2.03+vec3(13.1,-7.2,4.7);a*=.5;
+    n+=noise3(p)*a;p=p*2.01+vec3(-8.4,5.3,11.8);a*=.5;
+    n+=noise3(p)*a;p=p*2.04+vec3(3.2,9.1,-6.5);a*=.5;
+    n+=noise3(p)*a;return n/.9375;
+   }
+   void main(){
+    vec3 ro=cameraPosition,rd=normalize(vWorld-ro),inv=1.0/rd;
+    vec3 ta=(uBoxMin-ro)*inv,tb=(uBoxMax-ro)*inv;
+    vec3 tmin=min(ta,tb),tmax=max(ta,tb);
+    float t0=max(max(tmin.x,tmin.y),max(tmin.z,0.0));
+    float t1=min(tmax.x,min(tmax.y,tmax.z));
+    if(t1<=t0)discard;
+    float ds=(t1-t0)/float(__STEPS__);
+    vec4 accum=vec4(0.0);vec3 extent=uBoxMax-uBoxMin;
+    vec3 sunDir=normalize(vec3(-.55,.72,-.42));
+    for(int i=0;i<__STEPS__;i++){
+     float t=t0+(float(i)+.5)*ds;vec3 pos=ro+rd*t,uv=(pos-uBoxMin)/extent;
+     float base=texture(uCloud,uv).r;
+     if(base>.012){
+      float broad=fbm(pos*.014),detail=fbm(pos*.052+vec3(4.0,1.7,-3.0)),fine=noise3(pos*.145+vec3(-7.0,3.0,8.0));
+      float erosion=(broad-.5)*.22+(detail-.5)*.30+(fine-.5)*.13;
+      float shape=clamp(base+erosion,0.0,1.0);
+      float density=smoothstep(.13,.62,shape)*smoothstep(.015,.16,base);
+      if(density>.002){
+       float silver=clamp(.62+.25*detail+.13*uv.y,0.0,1.0);
+       vec3 cloudColor=mix(vec3(.29,.37,.43),vec3(.91,.94,.96),silver);
+       cloudColor*=.88+.20*clamp(dot(rd,sunDir)*.5+.5,0.0,1.0);
+       float alpha=1.0-exp(-density*.032*ds);
+       accum.rgb+=(1.0-accum.a)*cloudColor*alpha;accum.a+=(1.0-accum.a)*alpha;
+       if(accum.a>.985)break;
+      }
+     }
+    }
+    if(accum.a<.008)discard;
+    gl_FragColor=vec4(accum.rgb,accum.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }
+  `.replaceAll("__STEPS__",String(steps));
+  this.cloudMat=new THREE.ShaderMaterial({uniforms:{uCloud:{value:this.cloudTexture},uBoxMin:{value:new THREE.Vector3(-360,-8,-360)},uBoxMax:{value:new THREE.Vector3(360,262,360)}},vertexShader,fragmentShader,transparent:true,depthWrite:false,side:THREE.BackSide});
+  this.cloudVolume=new THREE.Mesh(new THREE.BoxGeometry(720,270,720),this.cloudMat);
+  this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.clouds=null;this.vectorLines=null;this.dummy=null;this.cloudData=data;this.cloudSize=size;this.lastCloudUpdate=0;
  }
-
  update(){
-  const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
+  const g=this.grid,f=g.fields;
   if(this.mode==="cloud"){
-   const mc=this.cloudVolume,size=mc.size,field=mc.field,target=this.cloudTarget,lcl=this.cloudLcl;
-   for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
-    const nx=x/(size-1),nz=z/(size-1);const gx=nx*(g.nx-1),gz=nz*(g.nz-1);
-    const tK=g.sample(f.theta,gx,0,gz),qv=Math.max(.00001,g.sample(f.qv,gx,0,gz));
-    const tc=tK-273.15,es=6.112*Math.exp(17.67*tc/(tc+243.5)),qs=.622*es/Math.max(30,1000-es);
-    const rh=clamp01(qv/Math.max(.00001,qs));
-    const gamma=Math.log(Math.max(.01,rh))+17.67*tc/(243.5+tc);
-    const dew=243.5*gamma/(17.67-gamma);
-    const lclMeters=Math.max(180,Math.min(9000,125*Math.max(0,tc-dew)));
-    lcl[z*size+x]=-8+lclMeters/18000*270;
+   const size=this.cloudSize,data=this.cloudData;
+   const saturation=(T,pressure)=>{const tc=T-273.15,es=6.112*Math.exp((T<273.15?22.46*tc/(tc+272.62):17.67*tc/(tc+243.5)));return .622*es/Math.max(30,pressure-es)};
+   for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1),gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
+    const theta=g.sample(f.theta,gx,gy,gz),qv=g.sample(f.qv,gx,gy,gz),qc=Math.max(0,g.sample(f.qc,gx,gy,gz)),qi=Math.max(0,g.sample(f.qi,gx,gy,gz)),w=g.sample(f.w,gx,gy,gz),height=ny*18;
+    const pressure=1000*Math.exp(-height/8.4),qs=saturation(theta,pressure),condensate=qc+qi,buoyancyLift=smoothstep(-1.5,3.5,w),cloudAmount=smoothstep(.000012,.00024,condensate);
+    const tSurface=g.sample(f.theta,gx,0,gz),qSurface=g.sample(f.qv,gx,0,gz),tcs=tSurface-273.15,ess=6.112*Math.exp(17.67*tcs/(243.5+tcs)),qss=.622*ess/Math.max(30,1000-ess),rh=clamp01(qSurface/Math.max(.00001,qss));
+    const gamma=Math.log(Math.max(.01,rh))+17.67*tcs/(243.5+tcs),dew=243.5*gamma/(17.67-gamma),lcl=Math.max(180,Math.min(9000,125*Math.max(0,tcs-dew)));
+    const cloudBase=smoothstep(lcl-220,lcl+420,height*1000),topFade=1-smoothstep(15.2,17.4,height),humiditySupport=smoothstep(.00001,qs*.98,qv);
+    const physical=cloudAmount*(.28+.72*buoyancyLift)*cloudBase*topFade*humiditySupport;
+    data[(z*size+y)*size+x]=Math.round(255*clamp01(physical));
    }
-   const threshold=.000008,upper=.00012;
-   for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-    const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
-    const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
-    const condensate=Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz));
-    const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
-    const aboveLcl=smoothstep(base-2,base+6,wy);
-    const topFade=1-smoothstep(203,216,wy);
-    const turbulence=fbm3(nx*13+2,ny*9-4,nz*13+7);const texture=.16+1.28*smoothstep(.30,.68,turbulence);
-    const updraft=g.sample(f.w,gx,gy,gz);
-    const lift=.25+.75*smoothstep(-.5,2.8,updraft);
-    const dense=smoothstep(threshold,upper,condensate);
-    target[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*72;
-   }
-   let visiblePeak=0;for(let i=0;i<field.length;i++){this.cloudField[i]+=(target[i]-this.cloudField[i])*.18;field[i]=this.cloudField[i];if(field[i]>visiblePeak)visiblePeak=field[i]}mc.update();mc.visible=visiblePeak>mc.isolation*.72;this.clouds.visible=false;this.vectorLines.visible=false;return;
+   this.cloudTexture.needsUpdate=true;this.cloudVolume.visible=true;return;
   }
-  this.cloudVolume.visible=false;this.clouds.visible=true;
-  for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){
-   const i=g.index(x,y,z),qc=f.qc[i],qv=f.qv[i],speed=Math.hypot(f.u[i],f.v[i],f.w[i]);
-   const qi=f.qi[i]||0;const val=this.mode==="vapor"?qv*20:this.mode==="temperature"?Math.abs(f.theta[i]-300)/8:speed/12;
-   const visible=this.mode==="vapor"?qv>.007:this.mode==="temperature"?Math.abs(f.theta[i]-300)>.4:speed>.4;
-   if(!visible||n>=g.n)continue;
-   const xx=(x/(g.nx-1)-.5)*720,yy=-8+y/(g.ny-1)*270,zz=(z/(g.nz-1)-.5)*720,size=2.5+Math.min(1,val)*5;
-   d.position.set(xx,yy,zz);d.scale.set(size*1.35,size*.75,size);d.updateMatrix();this.clouds.setMatrixAt(n,d.matrix);
-   const c=new THREE.Color();if(this.mode==="temperature")c.setHSL(.65-Math.min(1,val)*.55,.88,.48);else if(this.mode==="vapor")c.setHSL(.53,.65,.36+Math.min(1,val)*.3);else if(this.mode==="wind")c.setHSL(.53-Math.min(1,val)*.2,.85,.48);else c.setRGB(.42,.68,.82);this.clouds.setColorAt(n,c);n++;
-   if(this.mode==="wind"&&(x+y+z)%4===0&&lines<g.n){const q=lines*3;this.linePositions[q]=xx;this.linePositions[q+1]=yy;this.linePositions[q+2]=zz;this.linePositions[q+3]=xx+f.u[i]*.025;this.linePositions[q+4]=yy+f.w[i]*.025;this.linePositions[q+5]=zz+f.v[i]*.025;this.lineColors[q]=.05;this.lineColors[q+1]=.45;this.lineColors[q+2]=.65;this.lineColors[q+3]=.1;this.lineColors[q+4]=.8;this.lineColors[q+5]=1;lines++}
-  }
-  this.clouds.count=n;this.clouds.instanceMatrix.needsUpdate=true;if(this.clouds.instanceColor)this.clouds.instanceColor.needsUpdate=true;
-  this.lineGeometry.attributes.position.needsUpdate=true;this.lineGeometry.attributes.color.needsUpdate=true;this.lineGeometry.setDrawRange(0,lines*2);this.vectorLines.visible=this.mode==="wind";
+  this.cloudVolume.visible=false;
  }
-
  setMode(m){this.mode=m;this.update()}
  resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h)}
  resetCamera(){this.camera.position.set(48,55,92);this.controls.target.set(0,28,-14);this.controls.update()}

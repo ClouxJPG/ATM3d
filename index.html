@@ -14,21 +14,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:fixed;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top) + 15px) 16px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;justify-content:space-between}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .brand{font-size:12px;font-weight:850;letter-spacing:2px;text-shadow:0 2px 12px #173a53a0}.brand small{display:block;font-size:9px;letter-spacing:1.6px;font-weight:600;opacity:.75;margin-top:4px}
-.telemetry{display:flex;gap:7px}.readout{min-width:67px;padding:8px 10px;border:1px solid #ffffff55;border-radius:13px;background:#102b3b38;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-align:right;box-shadow:0 4px 20px #163a5020}
-.readout b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.readout span{font-size:8px;letter-spacing:1.2px;opacity:.8}
+.telemetry{display:flex;gap:7px}.readout{min-width:54px;padding:6px 8px;border:1px solid #ffffff55;border-radius:13px;background:#102b3b38;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-align:right;box-shadow:0 4px 20px #163a5020}
+.readout b{display:block;font-size:13px;font-variant-numeric:tabular-nums}.readout span{font-size:8px;letter-spacing:1.2px;opacity:.8}
 .center-mark{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:54px;height:54px;opacity:.65}
 .center-mark:before,.center-mark:after{content:"";position:absolute;background:#fff;box-shadow:0 1px 5px #25475b}.center-mark:before{width:1px;height:54px;left:26px}.center-mark:after{height:1px;width:54px;top:26px}
-.bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 .hint{font-size:9px;letter-spacing:1px;text-shadow:0 2px 8px #18394e;opacity:.9;max-width:145px;line-height:1.5}
-.controls{pointer-events:auto;display:flex;align-items:flex-end;gap:12px}
-.joystick{width:126px;height:126px;border-radius:50%;border:1px solid #ffffff75;background:radial-gradient(circle,#ffffff30,#173e5633);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);position:relative;touch-action:none;box-shadow:0 8px 25px #153d5325}
-.stick{position:absolute;width:48px;height:48px;left:39px;top:39px;border-radius:50%;background:linear-gradient(145deg,#ffffffd9,#d8efff88);border:1px solid #fff;box-shadow:0 4px 15px #17384c55}
+.controls{pointer-events:auto;display:flex;align-items:flex-end;gap:8px}
+.joystick{width:94px;height:94px;border-radius:50%;border:1px solid #ffffff75;background:radial-gradient(circle,#ffffff30,#173e5633);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);position:relative;touch-action:none;box-shadow:0 8px 25px #153d5325}
+.stick{position:absolute;width:40px;height:40px;left:26px;top:26px;border-radius:50%;background:linear-gradient(145deg,#ffffffd9,#d8efff88);border:1px solid #fff;box-shadow:0 4px 15px #17384c55}
 .right-controls{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
-.throttle{width:112px;padding:10px 11px;border:1px solid #ffffff70;border-radius:14px;background:#15394a42;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.throttle{width:104px;padding:7px 9px;border:1px solid #ffffff70;border-radius:14px;background:#15394a42;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .throttle label{display:flex;justify-content:space-between;font-size:9px;letter-spacing:1px;margin-bottom:7px}.throttle input{width:100%;accent-color:white}
-.btn{border:1px solid #ffffff80;background:#15394a55;color:#fff;border-radius:12px;padding:10px 13px;font-size:10px;font-weight:750;letter-spacing:.7px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.btn{border:1px solid #ffffff80;background:#15394a66;color:#fff;border-radius:11px;padding:8px 10px;font-size:10px;font-weight:750;letter-spacing:.7px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .btn:active{transform:scale(.96)}
-@media(min-width:700px){.hud{padding-left:28px;padding-right:28px}.joystick{width:142px;height:142px}.stick{left:46px;top:46px}.throttle{width:145px}}
+@media(min-width:700px){.hud{padding-left:28px;padding-right:28px}.joystick{width:112px;height:112px}.stick{left:35px;top:35px}.throttle{width:130px}}\n@media(max-width:390px){.hud{padding-left:10px;padding-right:10px}.readout{min-width:47px;padding:5px 6px}.readout b{font-size:12px}.telemetry{gap:4px}.hint{font-size:8px;max-width:105px}.joystick{width:82px;height:82px}.stick{left:21px;top:21px;width:38px;height:38px}.throttle{width:92px}}
 </style>
 </head>
 <body>
@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
    <div class="joystick" id="joy"><div class="stick" id="stick"></div></div>
    <div class="right-controls">
     <div class="throttle"><label><span>ТЯГА</span><b id="throttleValue">65%</b></label><input id="throttle" type="range" min="25" max="100" value="65"></div>
-    <button class="btn" id="reset">↻ СНАЧАЛА</button>
+    <button class="btn" id="pause">Ⅱ</button><button class="btn" id="reset">↻</button>
    </div>
   </div>
  </div>
@@ -130,7 +130,7 @@ let throttle=.65,pitchInput=0,yawInput=0,roll=0,paused=false;
 const cameraPosition=new THREE.Vector3(),cameraTarget=new THREE.Vector3();
 const clock=new THREE.Clock();
 const tmp=new THREE.Vector3();
-function resetFlight(){plane.position.set(0,230,0);plane.quaternion.identity();velocity.set(0,0,-125);roll=0;pitchInput=0;yawInput=0;stick.style.transform="translate(0px,0px)";camera.position.set(0,245,18)}
+function resetFlight(){plane.position.set(0,230,0);plane.quaternion.identity();velocity.set(0,0,-125);roll=0;pitchInput=0;yawInput=0;camera.position.set(0,245,18);cameraTarget.set(0,231,-34);cameraReady=false}
 resetFlight();
 
 const joy=document.getElementById("joy"),stick=document.getElementById("stick");
@@ -142,7 +142,7 @@ function releaseJoy(){joyPointer=null;yawInput=0;pitchInput=0;stick.style.transf
 joy.addEventListener("pointerup",releaseJoy);joy.addEventListener("pointercancel",releaseJoy);
 const throttleInput=document.getElementById("throttle");
 throttleInput.addEventListener("input",()=>{throttle=+throttleInput.value/100;document.getElementById("throttleValue").textContent=throttleInput.value+"%"});
-document.getElementById("reset").addEventListener("click",resetFlight);
+document.getElementById("reset").addEventListener("click",()=>{resetFlight();stick.style.transform="translate(0px,0px)"});\ndocument.getElementById("pause").addEventListener("click",e=>{paused=!paused;e.currentTarget.textContent=paused?"▶":"Ⅱ"});
 addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="a")yawInput=-1;if(e.key==="ArrowRight"||e.key==="d")yawInput=1;if(e.key==="ArrowUp"||e.key==="w")pitchInput=1;if(e.key==="ArrowDown"||e.key==="s")pitchInput=-1});
 addEventListener("keyup",e=>{if(["ArrowLeft","ArrowRight","a","d"].includes(e.key))yawInput=0;if(["ArrowUp","ArrowDown","w","s"].includes(e.key))pitchInput=0});
 

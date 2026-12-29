@@ -93,10 +93,13 @@ const waterMat=new THREE.MeshStandardMaterial({color:0x168fbd,emissive:0x073047,
 waterMat.onBeforeCompile=shader=>{shader.uniforms.uTime=waveUniforms.uTime;shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\\nuniform float uTime;");shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
  vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz;
  float t=uTime;
- float w1=sin(wp.x*0.030+wp.z*0.010+t*1.35);
- float w2=sin(wp.x*0.012-wp.z*0.022+t*0.92);
- float w3=sin(wp.x*0.055+wp.z*0.034-t*1.72);
- transformed.y += w1*0.72+w2*0.48+w3*0.16;
+ float p1=wp.x*0.030+wp.z*0.010+t*1.35;
+ float p2=wp.x*0.012-wp.z*0.022+t*0.92;
+ float p3=wp.x*0.055+wp.z*0.034-t*1.72;
+ // Gerstner displacement: horizontal particle motion plus vertical crest.
+ transformed.x += cos(p1)*0.20+cos(p2)*0.12+cos(p3)*0.045;
+ transformed.z += cos(p1)*0.07-cos(p2)*0.16+cos(p3)*0.055;
+ transformed.y += sin(p1)*0.72+sin(p2)*0.48+sin(p3)*0.16;
  `);};
 waterMat.customProgramCacheKey=()=>"skyline-gerstner-river-v2";
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-8;scene.add(ground);

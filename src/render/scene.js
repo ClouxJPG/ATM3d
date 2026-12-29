@@ -37,7 +37,7 @@ export class AtmosphereScene{
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.065;this.controls.minDistance=12;this.controls.maxDistance=360;this.controls.maxPolarAngle=Math.PI*.485;this.controls.target.set(0,16,-14);
   this.scene.add(new THREE.HemisphereLight(0xe9f7ff,0x596c45,2.25));
   const sun=new THREE.DirectionalLight(0xffedcf,2.9);sun.position.set(-150,210,-115);this.scene.add(sun);
-  this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildCloudDeck();this.buildSimulationClouds();
+  this.buildSky();this.buildTerrain();this.buildTerrainGrid();this.buildRiver();this.buildMountains();this.buildForest();this.buildGrass();this.buildRocks();this.buildSun();this.buildDomain();this.buildSimulationClouds();
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.mode="cloud";this.update();this.render();
  }
 
@@ -273,7 +273,6 @@ export class AtmosphereScene{
  resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h)}
  resetCamera(){this.camera.position.set(48,36,82);this.controls.target.set(0,16,-14);this.controls.update()}
  render(){
-  const t=this.clock.getElapsedTime();this.cloudDeck.position.x=Math.sin(t*.006)*2.4;this.cloudDeck.position.z=Math.cos(t*.004)*1.4;
   this.controls.update();this.renderer.render(this.scene,this.camera);
  }
  dispose(){this.resizeObserver.disconnect();this.controls.dispose();this.renderer.dispose()}

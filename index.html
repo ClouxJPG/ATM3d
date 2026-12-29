@@ -206,8 +206,15 @@ function buildCityChunk(ix,iz){
   const p=-CHUNK/2+k*CHUNK/4;
   box(root,unitBox,roadMat,x0+p,-2,z0,13,1,CHUNK);
   box(root,unitBox,roadMat,x0,-2,z0+p,CHUNK,1,13);
-  box(root,unitBox,sidewalkMat,x0+p-9,-1.7,z0,3,.6,CHUNK);
-  box(root,unitBox,sidewalkMat,x0+p+9,-1.7,z0,3,.6,CHUNK);
+  // Keep sidewalks on land; omit only the sections that cross the river.
+  for(const side of [-1,1]){
+   const sx=x0+p+side*9,segment=CHUNK/28;
+   for(let n=0;n<28;n++){
+    const sz=z0-CHUNK/2+(n+.5)*segment;
+    if(Math.abs(sx-riverX(sz))<98)continue;
+    box(root,unitBox,sidewalkMat,sx,-1.7,sz,3,.6,segment+.2);
+   }
+  }
  }
  for(let row=0;row<4;row++)for(let col=0;col<4;col++){
   const x=x0-CHUNK/2+CHUNK/8+col*CHUNK/4+(r()-.5)*18;

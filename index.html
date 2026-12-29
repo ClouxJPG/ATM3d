@@ -139,7 +139,7 @@ function moveStick(e){const r=joy.getBoundingClientRect(),max=r.width*.34;let dx
 function centerStick(){pointer=null;rollInput=0;pitchInput=0;knob.style.transform="translate(0px,0px)"}
 joy.addEventListener("pointerdown",e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);moveStick(e)});joy.addEventListener("pointermove",e=>{if(e.pointerId===pointer)moveStick(e)});joy.addEventListener("pointerup",centerStick);joy.addEventListener("pointercancel",centerStick);joy.addEventListener("lostpointercapture",centerStick);
 function hold(id,value){const el=$(id);const down=e=>{e.preventDefault();rudder=value;el.classList.add("active")},up=()=>{if(rudder===value)rudder=0;el.classList.remove("active")};el.addEventListener("pointerdown",down);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("pointerleave",up)}
-hold("leftYaw",-1);hold("rightYaw",1);
+hold("leftYaw",1);hold("rightYaw",-1);
 $("pause").onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?"▶":"Ⅱ";$("status").textContent=paused?"PAUSED":"CITY ROUTE · FOLLOW THE RIVER"};
 $("reset").onclick=()=>{plane.position.set(0,245,1120);plane.quaternion.identity();speed=145;v.set(0,0,-145);rollRate=pitchRate=yawRate=0;centerStick();$("status").textContent="ROUTE RESET"};
 $("camera").onclick=e=>{camMode=(camMode+1)%3;e.currentTarget.textContent=["CAM 3P","CAM WIDE","CAM COCKPIT"][camMode]};
@@ -155,7 +155,7 @@ function animate(){
   const bankError=targetBank-bankNow;
   rollRate=THREE.MathUtils.damp(rollRate,THREE.MathUtils.clamp(bankError*3.4,-1.35,1.35),5.5,dt);
   pitchRate=THREE.MathUtils.damp(pitchRate,py*.72,4.2,dt);
-  const coordinated=-Math.sin(bankNow)*.72;
+  const coordinated=Math.sin(bankNow)*.72;
   yawRate=THREE.MathUtils.damp(yawRate,rudder*.58+coordinated,2.4,dt);
   plane.rotateZ(rollRate*dt);plane.rotateX(-pitchRate*dt);plane.rotateY(yawRate*dt);
   bankAngle=bankNow;

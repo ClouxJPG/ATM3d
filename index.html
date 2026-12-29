@@ -88,8 +88,8 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),mat(0x829c79,0,1)
 riverMesh(158,-4,new THREE.MeshStandardMaterial({color:0x347f9c,metalness:.2,roughness:.22,side:THREE.DoubleSide}));
 riverMesh(174,-4.8,new THREE.MeshStandardMaterial({color:0x789b7b,roughness:1,side:THREE.DoubleSide})); // narrow banks under water edge
 // City base roads, blocks and towers. Buildings are grouped by district and avoid the river corridor.
-const buildingMats=[0xc9c4b5,0xd7d0bf,0xaab8b8,0xb7c4c0,0xe0d5c1,0x9daeb6,0xc0b9a9].map(c=>mat(c,0,.85));
-const glassMats=[0x7197a5,0x8eabb2,0x587b8c].map(c=>mat(c,.2,.3));
+const buildingMats=[0xe8d8bd,0xd7c7b1,0xb9cbd0,0x9fb8c4,0xd9b7a2,0xb9c6a5,0xe2c6d2,0x9eaccb,0xc7d7d2,0xd9d0a8].map(c=>mat(c,.04,.78));
+const glassMats=[0x4c91b4,0x6da9c0,0x426b91,0x8ab9c5,0x557c9c].map(c=>mat(c,.28,.24));
 const roadMat=mat(0x59666a,0,.95),sidewalkMat=mat(0xb7b6a8,0,.95),parkMat=mat(0x668d68,0,1),lineMat=mat(0xe6dfc9,0,.9);
 let seed=741;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
 function box(parent,g,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
@@ -101,11 +101,11 @@ for(let z=2700;z>-2900;z-=145){
   for(let lane=0;lane<5;lane++){
    const x=cx+row*(145+lane*112)+(rnd()-.5)*35;
    const zz=z+(rnd()-.5)*80;
-   const w=48+rnd()*46,d=48+rnd()*55,h=lane===0?38+rnd()*95:22+rnd()*68;
+   const w=48+rnd()*52,d=48+rnd()*62,h=lane===0?92+rnd()*155:48+rnd()*112;
    const district= new THREE.Group();scene.add(district);
    const bmat=buildingMats[Math.floor(rnd()*buildingMats.length)];
    box(district,unitBox,bmat,x,h/2,zz,w,h,d);
-   if(h>75){box(district,unitBox,glassMats[Math.floor(rnd()*glassMats.length)],x,h*.62,zz-d*.505,w*.78,h*.18,.8);box(district,unitBox,glassMats[Math.floor(rnd()*glassMats.length)],x,h*.32,zz-d*.505,w*.78,h*.13,.8)}
+   if(h>75){box(district,unitBox,glassMats[Math.floor(rnd()*glassMats.length)],x,h*.72,zz-d*.505,w*.82,h*.13,.8);box(district,unitBox,glassMats[Math.floor(rnd()*glassMats.length)],x,h*.43,zz-d*.505,w*.82,h*.16,.8);box(district,unitBox,glassMats[Math.floor(rnd()*glassMats.length)],x,h*.18,zz-d*.505,w*.82,h*.10,.8)}
    else {for(let floor=1;floor<Math.floor(h/9);floor++){box(district,unitBox,glassMats[(floor+lane)%3],x,h-floor*9,zz-d*.505,w*.72,1.8,.7)}}
    if(rnd()>.58)box(district,unitBox,mat(0x89978d,0,1),x,h+2,zz,w*.45,3,d*.4);
    // little street trees along the block frontage
@@ -154,7 +154,7 @@ function animate(){
   const bankNow=Math.atan2(2*(plane.quaternion.w*plane.quaternion.z+plane.quaternion.x*plane.quaternion.y),1-2*(plane.quaternion.y**2+plane.quaternion.z**2));
   const bankError=targetBank-bankNow;
   rollRate=THREE.MathUtils.damp(rollRate,THREE.MathUtils.clamp(bankError*3.4,-1.35,1.35),5.5,dt);
-  pitchRate=THREE.MathUtils.damp(pitchRate,-py*.72,4.2,dt);
+  pitchRate=THREE.MathUtils.damp(pitchRate,py*.72,4.2,dt);
   const coordinated=-Math.sin(bankNow)*.72;
   yawRate=THREE.MathUtils.damp(yawRate,rudder*.58+coordinated,2.4,dt);
   plane.rotateZ(rollRate*dt);plane.rotateX(pitchRate*dt);plane.rotateY(yawRate*dt);

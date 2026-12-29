@@ -242,7 +242,7 @@ export class AtmosphereScene{
 
  buildSimulationClouds(){
   this.cloudMat=new THREE.MeshStandardMaterial({color:0xe4edf2,roughness:1,metalness:0,side:THREE.DoubleSide});
-  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=34;this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
+  this.cloudVolume=new MarchingCubes(48,this.cloudMat,false,false,52000);this.cloudVolume.isolation=34;this.cloudField=new Float32Array(this.cloudVolume.field.length);this.cloudVolume.scale.set(360,135,360);this.cloudVolume.position.set(0,127,0);this.cloudVolume.frustumCulled=false;this.cloudVolume.visible=false;this.scene.add(this.cloudVolume);
   this.cloudGeo=new THREE.SphereGeometry(1,8,6);this.clouds=new THREE.InstancedMesh(this.cloudGeo,new THREE.MeshBasicMaterial({color:0x79aeca,transparent:true,opacity:.5,depthWrite:false}),this.grid.n);this.clouds.count=0;this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.clouds);this.dummy=new THREE.Object3D();
   const max=this.grid.n;this.linePositions=new Float32Array(max*2*3);this.lineColors=new Float32Array(max*2*3);this.lineGeometry=new THREE.BufferGeometry();
   this.lineGeometry.setAttribute("position",new THREE.BufferAttribute(this.linePositions,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setAttribute("color",new THREE.BufferAttribute(this.lineColors,3).setUsage(THREE.DynamicDrawUsage));this.lineGeometry.setDrawRange(0,0);
@@ -252,7 +252,7 @@ export class AtmosphereScene{
  update(){
   const g=this.grid,f=g.fields,d=this.dummy;let n=0,lines=0;
   if(this.mode==="cloud"){
-   const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
+   const mc=this.cloudVolume,size=mc.size,field=mc.field,target=new Float32Array(field.length);
    const lcl=new Float32Array(size*size);
    for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),nz=z/(size-1);const gx=nx*(g.nx-1),gz=nz*(g.nz-1);
@@ -269,7 +269,7 @@ export class AtmosphereScene{
     const nx=x/(size-1),nz=z/(size-1),radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=nz*(g.nz-1);
     peak=Math.max(peak,Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz)));
    }
-   const threshold=Math.max(.00006,peak*.42),upper=Math.max(threshold*1.55,peak*.96);
+   const threshold=.000008,upper=.00012;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
     const radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
@@ -277,13 +277,13 @@ export class AtmosphereScene{
     const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
-    const texture=.42+1.05*fbm3(nx*13.5+2,ny*11.2-3,nz*13.5+7);
+    const texture=.84+.24*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);
     const updraft=g.sample(f.w,gx,gy,gz);
     const lift=.25+.75*smoothstep(-.5,2.8,updraft);
     const dense=smoothstep(threshold,upper,condensate);
-    field[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*region*72;
+    target[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*region*72;
    }
-   mc.update();mc.visible=mc.count>0&&peak>.00007;this.clouds.visible=false;this.vectorLines.visible=false;return;
+   let visiblePeak=0;for(let i=0;i<field.length;i++){this.cloudField[i]+= (target[i]-this.cloudField[i])*.16;field[i]=this.cloudField[i];if(field[i]>visiblePeak)visiblePeak=field[i]}mc.update();mc.visible=visiblePeak>mc.isolation*.72;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }
   this.cloudVolume.visible=false;this.clouds.visible=true;
   for(let z=1;z<g.nz-1;z++)for(let y=1;y<g.ny-1;y++)for(let x=1;x<g.nx-1;x++){

@@ -255,7 +255,7 @@ export class AtmosphereScene{
    const mc=this.cloudVolume,size=mc.size,field=mc.field;field.fill(0);
    const lcl=new Float32Array(size*size);
    for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
-    const nx=x/(size-1),nz=z/(size-1);if(nx<.32||nx>.68||nz<.32||nz>.68)continue;const gx=nx*(g.nx-1),gz=nz*(g.nz-1);
+    const nx=x/(size-1),nz=z/(size-1);const gx=nx*(g.nx-1),gz=nz*(g.nz-1);
     const tK=g.sample(f.theta,gx,0,gz),qv=Math.max(.00001,g.sample(f.qv,gx,0,gz));
     const tc=tK-273.15,es=6.112*Math.exp(17.67*tc/(tc+243.5)),qs=.622*es/Math.max(30,1000-es);
     const rh=clamp01(qv/Math.max(.00001,qs));
@@ -266,22 +266,22 @@ export class AtmosphereScene{
    }
    let peak=0;
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-    const nx=x/(size-1),nz=z/(size-1);if(nx<.32||nx>.68||nz<.32||nz>.68)continue;const gx=nx*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=nz*(g.nz-1);
+    const nx=x/(size-1),nz=z/(size-1),radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=y/(size-1)*(g.ny-1),gz=nz*(g.nz-1);
     peak=Math.max(peak,Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz)));
    }
-   const threshold=Math.max(.000045,peak*.2),upper=Math.max(threshold*1.8,peak*.78);
+   const threshold=Math.max(.00006,peak*.42),upper=Math.max(threshold*1.55,peak*.96);
    for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
     const nx=x/(size-1),ny=y/(size-1),nz=z/(size-1);
-    if(nx<.32||nx>.68||nz<.32||nz>.68)continue;const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
+    const radius=Math.hypot((nx-.5)/.18,(nz-.5)/.18),region=1-smoothstep(.72,1.08,radius);if(region<.015)continue;const gx=nx*(g.nx-1),gy=ny*(g.ny-1),gz=nz*(g.nz-1);
     const condensate=Math.max(0,g.sample(f.qc,gx,gy,gz))+Math.max(0,g.sample(f.qi,gx,gy,gz));
     const wy=-8+ny*270,base=Math.max(10,lcl[z*size+x]);
     const aboveLcl=smoothstep(base-2,base+6,wy);
     const topFade=1-smoothstep(203,216,wy);
-    const texture=.78+.44*fbm3(nx*10.5+2,ny*8.2-3,nz*10.5+7);
+    const texture=.42+1.05*fbm3(nx*13.5+2,ny*11.2-3,nz*13.5+7);
     const updraft=g.sample(f.w,gx,gy,gz);
     const lift=.25+.75*smoothstep(-.5,2.8,updraft);
     const dense=smoothstep(threshold,upper,condensate);
-    field[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*72;
+    field[z*size*size+y*size+x]=dense*lift*aboveLcl*topFade*texture*region*72;
    }
    mc.update();mc.visible=mc.count>0&&peak>.00007;this.clouds.visible=false;this.vectorLines.visible=false;return;
   }

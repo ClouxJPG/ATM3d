@@ -183,7 +183,7 @@ function animate(){
 }
 animate();
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-}catch(err){$("fatal").classList.add("show");$("fatalText").textContent=err?.message||"Проверь подключение к интернету и поддержку WebGL."}
+}catch(err){document.getElementById("fatal").classList.add("show");document.getElementById("fatalText").textContent=err?.message||"Проверь подключение к интернету и поддержку WebGL."}
 })();
 </script>
 </body>

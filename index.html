@@ -121,7 +121,7 @@ function makeAtmospherePass(){
  target.depthTexture=new THREE.DepthTexture(innerWidth,innerHeight,THREE.UnsignedIntType);
  target.depthTexture.format=THREE.DepthFormat;
  const passScene=new THREE.Scene(),passCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
- const material=new THREE.ShaderMaterial({uniforms:{uScene:{value:target.texture},uDepth:{value:target.depthTexture},uInvProjection:{value:new THREE.Matrix4()},uCameraWorld:{value:new THREE.Matrix4()},uTime:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:\`
+ const material=new THREE.ShaderMaterial({uniforms:{uScene:{value:target.texture},uDepth:{value:target.depthTexture},uInvProjection:{value:new THREE.Matrix4()},uCameraWorld:{value:new THREE.Matrix4()},uTime:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
  precision highp float;varying vec2 vUv;uniform sampler2D uScene,uDepth;uniform mat4 uInvProjection,uCameraWorld;uniform float uTime;
  float hash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=hash3(i),b=hash3(i+vec3(1,0,0)),c=hash3(i+vec3(0,1,0)),d=hash3(i+vec3(1,1,0)),e=hash3(i+vec3(0,0,1)),f1=hash3(i+vec3(1,0,1)),g=hash3(i+vec3(0,1,1)),h=hash3(i+vec3(1,1,1));return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),mix(mix(e,f1,f.x),mix(g,h,f.x),f.y),f.z);}
@@ -131,7 +131,7 @@ function makeAtmospherePass(){
  float fogT=1.;vec3 fogCol=vec3(.86,.55,.43);for(int i=0;i<18;i++){float d=(float(i)+.5)/18.*dist;vec3 p=origin+ray*d;float vertical=exp(-max(p.y-15.,0.)/245.)*exp(-max(15.-p.y,0.)/480.);float n=noise2(p.xz*.00115+vec2(uTime*.004,-uTime*.002));float density=vertical*(.00048+smoothstep(.28,.82,n)*.00042);fogT*=exp(-density*(dist/18.));}
  vec3 color=mix(fogCol,base,fogT);float cloudT=1.;for(int j=0;j<20;j++){float d=(float(j)+.5)/20.*dist;vec3 p=origin+ray*d;float band=smoothstep(560.,760.,p.y)*(1.-smoothstep(1220.,1480.,p.y));if(band>.001){vec3 q=p*vec3(.00082,.0024,.00082)+vec3(uTime*.006,0.,-uTime*.003);float n=fbm(q);float detail=smoothstep(.42,.72,noise3(q*2.4+vec3(4.2,0.,8.1)));float density=band*smoothstep(.47,.69,n)*(.0008+detail*.00065);cloudT*=exp(-density*(dist/20.)*1.35);}}
  float cloudAlpha=1.-cloudT;vec3 cloudColor=mix(vec3(.76,.80,.88),vec3(.98,.77,.65),clamp(.65+ray.y*.25,0.,1.));color=mix(color,cloudColor,cloudAlpha*.92);gl_FragColor=vec4(color,1.);}
- \`,depthTest:false,depthWrite:false,toneMapped:true});
+ `,depthTest:false,depthWrite:false,toneMapped:true});
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);quad.frustumCulled=false;passScene.add(quad);
  function resize(){const d=Math.min(devicePixelRatio,1.25);target.setSize(Math.max(1,Math.floor(innerWidth*d)),Math.max(1,Math.floor(innerHeight*d)))}
  resize();return{render(time){camera.updateMatrixWorld();material.uniforms.uInvProjection.value.copy(camera.projectionMatrixInverse);material.uniforms.uCameraWorld.value.copy(camera.matrixWorld);material.uniforms.uTime.value=time;renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(passScene,passCamera)},resize,dispose(){target.dispose();material.dispose();quad.geometry.dispose()}};

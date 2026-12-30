@@ -74,7 +74,7 @@ const tailFinR=mesh(new THREE.BoxGeometry(.12,1.6,1.45),dark,plane,.62,.92,3.65)
 const nosePitot=mesh(new THREE.CylinderGeometry(.025,.025,1.15,6),dark,plane,0,0,-7.0);nosePitot.rotation.x=Math.PI/2;
 const controlL=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,-3.3,-.1,1.6),controlR=mesh(new THREE.BoxGeometry(1.7,.07,.45),dark,plane,3.3,-.1,1.6);
 
-const {updateStreaming,waveUniforms,oceanTime,clouds}=createWorld({THREE,scene,renderer,plane,mat});
+const {updateStreaming,waveUniforms,oceanTime,clouds}=createWorld({THREE,scene,renderer,plane,mat,facadeTexture,leafMat});
 // Flight model: responsive attitude controls, coordinated turns and gentle self-level assist.
 const v=new THREE.Vector3(0,0,-145),forward=new THREE.Vector3(),up=new THREE.Vector3();
 let throttle=.68,brake=0,rollInput=0,pitchInput=0,rudder=0,rollRate=0,pitchRate=0,yawRate=0,paused=false,camMode=0;

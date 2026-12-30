@@ -18,8 +18,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-per
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9eaff,0x59665b,.75));
 const sun=new THREE.DirectionalLight(0xffedcf,1.8);sun.position.set(-4500,6500,2800);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-5000;sun.shadow.camera.right=5000;sun.shadow.camera.top=5000;sun.shadow.camera.bottom=-5000;sun.shadow.bias=-.0001;scene.add(sun);
-const Z=13,CX=8551,CY=2894,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*3,GRID=768;
-const spawnX=(8551.964586666666-(CX+.5))*TILE,spawnZ=(2894.6479526270078-(CY+.5))*TILE;
+const Z=14,CX=17103,CY=5789,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*3,GRID=900;
+const spawnX=(17103.929173333332-(CX+.5))*TILE,spawnZ=(5789.295905254015-(CY+.5))*TILE;
 async function getBitmap(url){let lastError;for(let attempt=0;attempt<3;attempt++){try{const res=await fetch(url,{mode:"cors",cache:attempt?"reload":"default"});if(!res.ok)throw Error("HTTP "+res.status);return await createImageBitmap(await res.blob())}catch(err){lastError=err;await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}}throw lastError}
 async function getTile(kind,x,y){const urls=kind==="dem"?["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png","https://elevation-tiles-prod.s3.amazonaws.com/terrarium/"+Z+"/"+x+"/"+y+".png"]:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x,"https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x];let error;for(const url of urls){try{return await getBitmap(url)}catch(e){error=e}}throw error}
 async function stitchTiles(kind){const canvas=document.createElement("canvas");canvas.width=768;canvas.height=768;const ctx=canvas.getContext("2d",{willReadFrequently:kind==="dem"}),jobs=[];for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,promise:getTile(kind,x,y)})}const settled=await Promise.allSettled(jobs.map(j=>j.promise)),loaded=[];for(let i=0;i<settled.length;i++)if(settled[i].status==="fulfilled")loaded.push({row:jobs[i].row,col:jobs[i].col,bitmap:settled[i].value});if(!loaded.length)throw Error("Не удалось получить тайлы "+kind+" с серверов карт");for(let i=0;i<jobs.length;i++){const job=jobs[i],hit=settled[i];let bitmap;if(hit.status==="fulfilled")bitmap=hit.value;else{let nearest=loaded[0],distance=Infinity;for(const item of loaded){const d=Math.abs(item.row-job.row)+Math.abs(item.col-job.col);if(d<distance){distance=d;nearest=item}}bitmap=nearest.bitmap;console.warn("Missing "+kind+" tile",job.row,job.col,"using nearest tile")}ctx.drawImage(bitmap,job.col*256,job.row*256,256,256)}for(const item of loaded)item.bitmap.close();return canvas}
@@ -34,28 +34,29 @@ const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughne
 return {sampleWorld(x,z){return (sample(THREE.MathUtils.clamp(x/WORLD+.5,0,1),THREE.MathUtils.clamp(z/WORLD+.5,0,1))-base)*1.12},base}}
 async function loadSky(){try{const hdr=await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/alps_field_2k.hdr");hdr.mapping=THREE.EquirectangularReflectionMapping;scene.background=hdr;const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();scene.environment=pmrem.fromEquirectangular(hdr).texture;pmrem.dispose()}catch(err){console.warn("HDRI unavailable, using atmospheric sky",err);scene.background=new THREE.Color(0x9db8c9);scene.environment=null}}
 
-function addAlpineForest(){
- const trunkGeo=new THREE.CylinderGeometry(.8,1.15,10,5),trunkMat=new THREE.MeshStandardMaterial({color:0x49382b,roughness:1});
- const tiers=[{r:7.8,h:16,y:7.5},{r:6.1,h:14,y:14},{r:4.2,h:12,y:20}];
- const mats=[new THREE.MeshStandardMaterial({color:0x183d35,roughness:1}),new THREE.MeshStandardMaterial({color:0x245044,roughness:1}),new THREE.MeshStandardMaterial({color:0x315e4b,roughness:1})];
- const count=1900, trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,count),branches=tiers.map((t,i)=>new THREE.InstancedMesh(new THREE.ConeGeometry(t.r,t.h,7,1),mats[i],count));
- const dummy=new THREE.Object3D();let used=0,seed=71239;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- for(let attempt=0;attempt<count*5&&used<count;attempt++){
-  const angle=rand()*Math.PI*2,rad=210+Math.sqrt(rand())*WORLD*.43,x=spawnX+Math.cos(angle)*rad,z=spawnZ+Math.sin(angle)*rad;
-  if(Math.abs(x)>WORLD*.48||Math.abs(z)>WORLD*.48)continue;
-  const h=terrain.sampleWorld(x,z),slope=Math.max(Math.abs(terrain.sampleWorld(x+16,z)-h),Math.abs(terrain.sampleWorld(x,z+16)-h));
-  if(h< -420||h>760||slope>19)continue;
-  const riverX=spawnX+Math.sin(((z/WORLD)+.47)/.94*Math.PI*2.2)*24;
-  if(Math.abs(x-riverX)<42)continue;
-  const scale=.72+rand()*.65,rot=rand()*Math.PI*2;
-  dummy.position.set(x,h+5*scale,z);dummy.rotation.set(0,rot,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(used,dummy.matrix);
-  for(let k=0;k<tiers.length;k++){const t=tiers[k];dummy.position.set(x,h+t.y*scale,z);dummy.rotation.set(0,rot,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();branches[k].setMatrixAt(used,dummy.matrix);branches[k].setColorAt(used,new THREE.Color().setHSL(.34+rand()*.035,.35,.17+rand()*.10))}
-  used++;
- }
- trunks.count=used;trunks.instanceMatrix.needsUpdate=true;trunks.castShadow=false;trunks.receiveShadow=false;scene.add(trunks);
- for(const mesh of branches){mesh.count=used;mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=false;scene.add(mesh)}
+function makeFirGeometry(){
+ const sides=12,rings=[{y:0,r:.12},{y:2.2,r:3.5},{y:4.7,r:3.0},{y:7.8,r:2.55},{y:11.2,r:2.05},{y:14.8,r:1.55},{y:18.2,r:1.08},{y:21.5,r:.68},{y:24.4,r:.30},{y:26,r:0}];
+ const pos=[],idx=[];
+ for(let k=0;k<rings.length;k++){const q=rings[k];for(let j=0;j<sides;j++){const a=j/sides*Math.PI*2,irr=1+.08*Math.sin(j*4.1+k*1.7)+.035*Math.cos(j*7.3-k);pos.push(Math.cos(a)*q.r*irr,q.y,Math.sin(a)*q.r*irr)}}
+ for(let k=0;k<rings.length-1;k++)for(let j=0;j<sides;j++){const a=k*sides+j,b=k*sides+(j+1)%sides,c=(k+1)*sides+j,d=(k+1)*sides+(j+1)%sides;idx.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function addAtmosphericFog(){scene.fog=new THREE.FogExp2(0xa8bfce,.000115)}
+function addAlpineForest(){
+ const count=1050,geo=makeFirGeometry(),mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,vertexColors:true}),trees=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D(),color=new THREE.Color();let used=0,seed=71239;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let attempt=0;attempt<count*7&&used<count;attempt++){
+  const angle=rand()*Math.PI*2,rad=170+Math.sqrt(rand())*WORLD*.44,x=spawnX+Math.cos(angle)*rad,z=spawnZ+Math.sin(angle)*rad;
+  if(Math.abs(x)>WORLD*.49||Math.abs(z)>WORLD*.49)continue;
+  const h=terrain.sampleWorld(x,z),slope=Math.max(Math.abs(terrain.sampleWorld(x+12,z)-h),Math.abs(terrain.sampleWorld(x,z+12)-h));
+  if(h<8||h>390||slope>11)continue;
+  const riverX=spawnX+Math.sin(((z/WORLD)+.47)/.94*Math.PI*2.2)*24;
+  if(Math.abs(x-riverX)<48)continue;
+  const scale=.62+rand()*.78,rot=rand()*Math.PI*2;
+  dummy.position.set(x,h+13*scale,z);dummy.rotation.set(0,rot,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trees.setMatrixAt(used,dummy.matrix);
+  color.setHSL(.335+rand()*.045,.38,.115+rand()*.105);trees.setColorAt(used,color);used++;
+ }
+ trees.count=used;trees.instanceMatrix.needsUpdate=true;if(trees.instanceColor)trees.instanceColor.needsUpdate=true;trees.castShadow=false;trees.receiveShadow=false;scene.add(trees);
+}
+function addAtmosphericFog(){scene.fog=new THREE.FogExp2(0xa9bfca,.000075);const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:`varying vec3 vWorld;void main(){vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`precision highp float;varying vec3 vWorld;uniform float uTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){vec2 p=vWorld.xz*.00115+vec2(uTime*.006,-uTime*.003);float n=.65*noise(p)+.35*noise(p*2.1);float a=smoothstep(.57,.84,n)*.18;if(a<.009)discard;gl_FragColor=vec4(.79,.87,.91,a);}`,transparent:true,depthWrite:false,side:THREE.DoubleSide});for(const l of [{y:75,s:1},{y:155,s:.84},{y:245,s:1.08}]){const m=new THREE.Mesh(new THREE.PlaneGeometry(WORLD*l.s,WORLD*l.s),mat);m.rotation.x=-Math.PI/2;m.position.y=l.y;scene.add(m)}animatedMaterials.push(mat)}
 const animatedMaterials=[];
 function addSoftClouds(){
  const vertex=`varying vec2 vUv; varying vec3 vWorld; void main(){vUv=uv;vec4 world=modelMatrix*vec4(position,1.0);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`;
@@ -72,7 +73,7 @@ function addRiver(){
  for(let i=0;i<=segments;i++){const v=i/segments,z=-WORLD*.47+v*WORLD*.94;const centerX=spawnX+Math.sin(v*Math.PI*2.2)*24+Math.sin(v*9.1)*7;for(let j=0;j<=across;j++){const u=j/across,x=centerX+(u-.5)*width;positions.push(x,terrain.sampleWorld(x,z)+.65,z);uvs.push(u,v)}}
  for(let i=0;i<segments;i++)for(let j=0;j<across;j++){const a=i*(across+1)+j,b=a+across+1;indices.push(a,b,a+1,b,b+1,a+1)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
- const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:`uniform float uTime; varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorld; void main(){vUv=uv;vec3 p=position;float t=uTime;vec2 d1=normalize(vec2(.82,.57)),d2=normalize(vec2(-.34,.94)),d3=normalize(vec2(.98,-.18));float w1=sin(dot(p.xz,d1)*.19-t*1.35)*.20;float w2=sin(dot(p.xz,d2)*.37-t*1.9)*.095;float w3=sin(dot(p.xz,d3)*.73-t*2.7)*.035;p.y+=w1+w2+w3;vec4 world=modelMatrix*vec4(p,1.);vWorld=world.xyz;vNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`precision highp float;varying vec2 vUv;varying vec3 vNormal;varying vec3 vWorld;void main(){vec3 viewDir=normalize(cameraPosition-vWorld);float fres=pow(1.-max(dot(normalize(vNormal),viewDir),0.),3.);float ripple=sin(vUv.y*190.+vUv.x*31.)*.035;vec3 deep=vec3(.025,.20,.27),light=vec3(.25,.55,.62);vec3 col=mix(deep,light,clamp(.24+fres*.75+ripple,0.,1.));gl_FragColor=vec4(col,.91);}`,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+ const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:`uniform float uTime; varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorld; void main(){vUv=uv;vec3 p=position;float t=uTime;vec2 d1=normalize(vec2(.82,.57)),d2=normalize(vec2(-.34,.94)),d3=normalize(vec2(.98,-.18));float w1=sin(dot(p.xz,d1)*.19-t*1.35)*.20;float w2=sin(dot(p.xz,d2)*.37-t*1.9)*.095;float w3=sin(dot(p.xz,d3)*.73-t*2.7)*.035;p.y+=w1+w2+w3;vec4 world=modelMatrix*vec4(p,1.);vWorld=world.xyz;vNormal=normalize(normalMatrix*vec3(0.,1.,0.));gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`precision highp float;varying vec2 vUv;varying vec3 vNormal;varying vec3 vWorld;void main(){vec3 viewDir=normalize(cameraPosition-vWorld);float fres=pow(1.-max(dot(normalize(vNormal),viewDir),0.),3.);float ripple=sin(vUv.y*190.+vUv.x*31.)*.035;vec3 deep=vec3(.025,.20,.27),light=vec3(.25,.55,.62);vec3 col=mix(deep,light,clamp(.24+fres*.75+ripple,0.,1.));gl_FragColor=vec4(col,.91);}`,transparent:true,depthWrite:false,side:THREE.DoubleSide});
  const river=new THREE.Mesh(geo,mat);river.renderOrder=2;scene.add(river);animatedMaterials.push(mat);
 }
 
@@ -91,6 +92,6 @@ renderer.domElement.addEventListener("touchend",e=>{for(const t of e.changedTouc
 document.getElementById("photo").onclick=()=>{photo=!photo;document.querySelector(".top").style.opacity=photo?"0":"1";document.querySelector(".bottom").style.opacity=photo?"0":"1";document.querySelector(".credits").style.opacity=photo?"0":".65";document.getElementById("photoLabel").style.opacity=photo?"1":"0";document.getElementById("photo").textContent=photo?"×":"◎"};
 document.getElementById("center").onclick=()=>{yaw=0;pitch=-.08};
 document.getElementById("start").onclick=()=>{if(!ready)return;started=true;document.getElementById("intro").style.opacity=0;setTimeout(()=>document.getElementById("intro").remove(),850)};
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.04,(now-last)/1000);last=now;for(const mat of animatedMaterials)mat.uniforms.uTime.value=now*.001;if(started)move(dt);renderer.render(scene,camera)}requestAnimationFrame(frame);
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.04,(now-last)/1000);last=now;for(const mat of animatedMaterials)if(mat.uniforms.uTime)mat.uniforms.uTime.value=now*.001;if(started)move(dt);renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>

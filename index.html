@@ -15,7 +15,7 @@
 <script type="module">
 import * as THREE from "three";
 window.__mountainModuleStarted?.();
-import {RGBELoader} from "three/addons/loaders/RGBELoader.js";
+
 const status=document.getElementById("status"),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.5,50000);
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"default",failIfMajorPerformanceCaveat:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=innerWidth>700;renderer.shadowMap.type=THREE.PCFSoftShadowMap}catch(error){console.error("WebGL initialization failed",error);status.textContent="Не удалось запустить 3D-графику: "+(error.message||"WebGL недоступен")+". Открой страницу в обычном Chrome или Safari.";document.getElementById("start").disabled=false;document.getElementById("start").textContent="ПОВТОРИТЬ";document.getElementById("start").onclick=()=>location.reload();throw error}document.body.appendChild(renderer.domElement);

@@ -11,13 +11,12 @@
 <script>
 (()=>{const b=document.getElementById("start"),s=document.getElementById("status");let moduleStarted=false;window.__mountainModuleStarted=()=>{moduleStarted=true};window.addEventListener("error",e=>{if(!moduleStarted){s.textContent="Не удалось запустить 3D-модуль. Проверь интернет и обнови страницу.";b.disabled=false;b.textContent="ПЕРЕЗАГРУЗИТЬ";b.onclick=()=>location.reload()}});window.addEventListener("unhandledrejection",e=>{if(!moduleStarted){s.textContent="Ошибка загрузки 3D-модуля. Проверь интернет и обнови страницу.";b.disabled=false;b.textContent="ПЕРЕЗАГРУЗИТЬ";b.onclick=()=>location.reload()}});setTimeout(()=>{if(!moduleStarted){s.textContent="3D-модуль не ответил. Возможно, CDN заблокирован или не загрузился.";b.disabled=false;b.textContent="ПЕРЕЗАГРУЗИТЬ";b.onclick=()=>location.reload()}},18000)})();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script>
-const THREE=window.THREE;
-if(!THREE){const status=document.getElementById("status"),button=document.getElementById("start");status.textContent="Не удалось загрузить 3D-библиотеку. Проверь подключение.";button.disabled=false;button.textContent="ПОВТОРИТЬ";button.onclick=()=>location.reload();throw new Error("Three.js classic build unavailable")}
-window.__mountainModuleStarted?.();
 (async()=>{
+let THREE=null,lastModuleError=null;
+for(const moduleUrl of ["https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","https://unpkg.com/three@0.160.0/build/three.module.js"]){try{THREE=await import(moduleUrl);break}catch(error){lastModuleError=error;console.error("Three.js import failed:",moduleUrl,error)}}
+if(!THREE){const status=document.getElementById("status"),button=document.getElementById("start");status.textContent="Не удалось загрузить 3D-библиотеку: "+(lastModuleError?.message||"ошибка сети");button.disabled=false;button.textContent="ПОВТОРИТЬ";button.onclick=()=>location.reload();throw lastModuleError||new Error("Three.js unavailable")}
+window.__mountainModuleStarted?.();
 
 const status=document.getElementById("status"),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.5,50000);

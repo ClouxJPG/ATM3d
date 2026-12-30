@@ -1,6 +1,6 @@
 // World composition: city, river, ocean, islands and atmosphere.
 import {createWaterSystem} from "./systems/water.js";
-export function createWorld({THREE,scene,renderer,plane,mat}){
+export function createWorld({THREE,scene,renderer,plane,mat,facadeTexture,leafMat}){
 // Infinite procedural city: streamed chunks + shape grammar architecture.
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
 const groundMat=mat(0x72ad55,0,1);

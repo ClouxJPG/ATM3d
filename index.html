@@ -14,13 +14,12 @@ import * as THREE from "three";
 import {RGBELoader} from "three/addons/loaders/RGBELoader.js";
 const status=document.getElementById("status"),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.5,50000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"default",failIfMajorPerformanceCaveat:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=innerWidth>700;renderer.shadowMap.type=THREE.PCFSoftShadowMap}catch(error){console.error("WebGL initialization failed",error);status.textContent="Не удалось запустить 3D-графику: "+(error.message||"WebGL недоступен")+". Открой страницу в обычном Chrome или Safari.";document.getElementById("start").disabled=true;document.getElementById("start").textContent="3D НЕ ЗАПУСТИЛОСЬ";throw error}document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9eaff,0x59665b,.75));
 const sun=new THREE.DirectionalLight(0xffedcf,1.8);sun.position.set(-4500,6500,2800);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-5000;sun.shadow.camera.right=5000;sun.shadow.camera.top=5000;sun.shadow.camera.bottom=-5000;sun.shadow.bias=-.0001;scene.add(sun);
-const Z=14,CX=17103,CY=5789,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*3,GRID=900;
+const Z=14,CX=17103,CY=5789,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*3,GRID=480;
 const spawnX=(17103.929173333332-(CX+.5))*TILE,spawnZ=(5789.295905254015-(CY+.5))*TILE;
-async function getBitmap(url){let lastError;for(let attempt=0;attempt<3;attempt++){try{const res=await fetch(url,{mode:"cors",cache:attempt?"reload":"default"});if(!res.ok)throw Error("HTTP "+res.status);return await createImageBitmap(await res.blob())}catch(err){lastError=err;await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}}throw lastError}
+async function getBitmap(url){let lastError;for(let attempt=0;attempt<2;attempt++){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);try{const res=await fetch(url,{mode:"cors",cache:attempt?"reload":"default",signal:controller.signal});if(!res.ok)throw Error("HTTP "+res.status);const blob=await res.blob();if(!blob.size)throw Error("Пустой ответ сервера");return await createImageBitmap(blob)}catch(err){lastError=err}finally{clearTimeout(timer)}await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)))}throw lastError}
 async function getTile(kind,x,y){
  const urls=kind==="dem"?[
   "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/"+Z+"/"+x+"/"+y+".png",
@@ -48,7 +47,7 @@ async function stitchTiles(kind){
  const canvas=document.createElement("canvas");canvas.width=768;canvas.height=768;
  const ctx=canvas.getContext("2d",{willReadFrequently:kind==="dem"}),jobs=[];
  for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,promise:getTile(kind,x,y)})}
- const settled=await Promise.allSettled(jobs.map(j=>j.promise)),loaded=[];
+ const settled=new Array(jobs.length);let next=0;async function worker(){while(true){const i=next++;if(i>=jobs.length)return;try{settled[i]={status:"fulfilled",value:await jobs[i].promise}}catch(reason){settled[i]={status:"rejected",reason}}}}await Promise.all([worker(),worker(),worker()]);const loaded=[];
  for(let i=0;i<settled.length;i++)if(settled[i].status==="fulfilled")loaded.push({row:jobs[i].row,col:jobs[i].col,bitmap:settled[i].value});
  if(!loaded.length)throw Error((kind==="dem"?"Рельеф":"Спутниковые снимки")+": все источники недоступны. "+(settled.find(x=>x.status==="rejected")?.reason?.message||"Проверьте интернет"));
  for(let i=0;i<jobs.length;i++){
@@ -62,9 +61,9 @@ async function stitchTiles(kind){
 }
 function decodeHeight(data,x,y){const ix=THREE.MathUtils.clamp(Math.round(x),0,767),iy=THREE.MathUtils.clamp(Math.round(y),0,767),i=(iy*768+ix)*4;return data[i]*256+data[i+1]+data[i+2]/256-32768}
 function makeTerrain(demCanvas,satCanvas){const pixels=demCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,768,768).data;const sample=(u,v)=>{const px=THREE.MathUtils.clamp(u*767,0,767),py=THREE.MathUtils.clamp(v*767,0,767),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(767,x0+1),y1=Math.min(767,y0+1),tx=px-x0,ty=py-y0,a=decodeHeight(pixels,x0,y0)*(1-tx)+decodeHeight(pixels,x1,y0)*tx,b=decodeHeight(pixels,x0,y1)*(1-tx)+decodeHeight(pixels,x1,y1)*tx;return a*(1-ty)+b*ty};
-const base=sample(.5+spawnX/WORLD,.5+spawnZ/WORLD),positions=new Float32Array((GRID+1)*(GRID+1)*3),uvs=new Float32Array((GRID+1)*(GRID+1)*2),indices=[];let p=0,t=0;
+const base=sample(.5+spawnX/WORLD,.5+spawnZ/WORLD),positions=new Float32Array((GRID+1)*(GRID+1)*3),uvs=new Float32Array((GRID+1)*(GRID+1)*2);let p=0,t=0;
 for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){const u=i/GRID,v=j/GRID;positions[p++]=(u-.5)*WORLD;positions[p++]=(sample(u,v)-base)*1.12;positions[p++]=(v-.5)*WORLD;uvs[t++]=u;uvs[t++]=1-v}
-for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){const a=j*(GRID+1)+i,b=a+GRID+1;indices.push(a,b,a+1,b,b+1,a+1)}
+const indices=new Uint32Array(GRID*GRID*6);let ip=0;for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){const a=j*(GRID+1)+i,b=a+GRID+1;indices[ip++]=a;indices[ip++]=b;indices[ip++]=a+1;indices[ip++]=b;indices[ip++]=b+1;indices[ip++]=a+1}
 const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
 const tex=new THREE.CanvasTexture(satCanvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
 const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.96}));terrain.receiveShadow=true;scene.add(terrain);
@@ -79,7 +78,7 @@ function makeFirGeometry(){
  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 function addAlpineForest(){
- const count=1050,geo=makeFirGeometry(),mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,vertexColors:true}),trees=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D(),color=new THREE.Color();let used=0,seed=71239;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const count=700,geo=makeFirGeometry(),mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,vertexColors:true}),trees=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D(),color=new THREE.Color();let used=0,seed=71239;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  for(let attempt=0;attempt<count*7&&used<count;attempt++){
   const angle=rand()*Math.PI*2,rad=170+Math.sqrt(rand())*WORLD*.44,x=spawnX+Math.cos(angle)*rad,z=spawnZ+Math.sin(angle)*rad;
   if(Math.abs(x)>WORLD*.49||Math.abs(z)>WORLD*.49)continue;
@@ -130,5 +129,7 @@ document.getElementById("photo").onclick=()=>{photo=!photo;document.querySelecto
 document.getElementById("center").onclick=()=>{yaw=0;pitch=-.08};
 document.getElementById("start").onclick=()=>{if(!ready)return;started=true;document.getElementById("intro").style.opacity=0;setTimeout(()=>document.getElementById("intro").remove(),850)};
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.04,(now-last)/1000);last=now;for(const mat of animatedMaterials)if(mat.uniforms.uTime)mat.uniforms.uTime.value=now*.001;if(started)move(dt);renderer.render(scene,camera)}requestAnimationFrame(frame);
-addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=innerWidth>700});
+addEventListener("error",e=>{console.error("Runtime error",e.error||e.message);if(status)status.textContent="Ошибка JavaScript: "+(e.message||"неизвестная ошибка")});
+addEventListener("unhandledrejection",e=>{console.error("Unhandled promise",e.reason);if(status)status.textContent="Ошибка загрузки: "+(e.reason?.message||String(e.reason))});
 </script></body></html>

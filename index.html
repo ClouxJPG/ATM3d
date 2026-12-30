@@ -46,8 +46,8 @@ async function getTile(kind,x,y){
 async function stitchTiles(kind){
  const canvas=document.createElement("canvas");canvas.width=768;canvas.height=768;
  const ctx=canvas.getContext("2d",{willReadFrequently:kind==="dem"}),jobs=[];
- for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,promise:getTile(kind,x,y)})}
- const settled=new Array(jobs.length);let next=0;async function worker(){while(true){const i=next++;if(i>=jobs.length)return;try{settled[i]={status:"fulfilled",value:await jobs[i].promise}}catch(reason){settled[i]={status:"rejected",reason}}}}await Promise.all([worker(),worker(),worker()]);const loaded=[];
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,run:()=>getTile(kind,x,y)})}
+ const settled=new Array(jobs.length);let next=0;async function worker(){while(true){const i=next++;if(i>=jobs.length)return;try{settled[i]={status:"fulfilled",value:await jobs[i].run()}}catch(reason){settled[i]={status:"rejected",reason}}}}await Promise.all([worker(),worker(),worker()]);const loaded=[];
  for(let i=0;i<settled.length;i++)if(settled[i].status==="fulfilled")loaded.push({row:jobs[i].row,col:jobs[i].col,bitmap:settled[i].value});
  if(!loaded.length)throw Error((kind==="dem"?"Рельеф":"Спутниковые снимки")+": все источники недоступны. "+(settled.find(x=>x.status==="rejected")?.reason?.message||"Проверьте интернет"));
  for(let i=0;i<jobs.length;i++){

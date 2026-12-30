@@ -1,4 +1,5 @@
 // World composition: city, river, ocean, islands and atmosphere.
+import {createTerrainSystem} from "./systems/terrain.js";
 export function createWorld({THREE,scene,renderer,plane,mat}){
 // Infinite procedural city: streamed chunks + shape grammar architecture.
 const riverX=z=>Math.sin(z*.00125)*105+Math.sin(z*.0028)*27;
@@ -214,80 +215,7 @@ oceanMat.onBeforeCompile=sh=>{
  diffuseColor.rgb+=vec3(.08,.16,.18)*streak;`);
 };
 oceanMat.customProgramCacheKey=()=>"skyline-open-ocean-v1";
-function makeErodedIsland(seed,cx,cz,rx,rz,peak){
- const N=76,heights=new Float32Array(N*N),rand=seeded(seed);
- const sample=(x,z)=>heights[Math.max(0,Math.min(N-1,z))*N+Math.max(0,Math.min(N-1,x))];
- for(let z=0;z<N;z++)for(let x=0;x<N;x++){
-  const u=(x/(N-1)-.5)*2,v=(z/(N-1)-.5)*2,d=Math.sqrt(u*u+v*v);
-  const edge=Math.max(0,1-d);
-  const ridge=Math.pow(edge,1.28);
-  const n=(Math.sin(x*.31+seed)*Math.cos(z*.24-seed)+Math.sin((x+z)*.12+seed*2)*.5)*.11;
-  const crag=(rand()-.5)*.035;
-  heights[z*N+x]=Math.max(0,peak*(ridge+n+crag)*Math.max(0,1-d*.12));
- }
- // Droplet-based hydraulic erosion: downhill flow transports sediment, deposits it on slowing,
- // and gradually cuts branching channels into the island slopes. Computed once, never per frame.
- for(let drop=0;drop<10500;drop++){
-  let x=2+rand()*(N-4),z=2+rand()*(N-4),dx=0,dz=0,water=1,sed=0;
-  for(let step=0;step<34;step++){
-   const ix=x|0,iz=z|0,fx=x-ix,fz=z-iz;
-   const h=sample(ix,iz)*(1-fx)*(1-fz)+sample(ix+1,iz)*fx*(1-fz)+sample(ix,iz+1)*(1-fx)*fz+sample(ix+1,iz+1)*fx*fz;
-   const gx=(sample(ix+1,iz)-sample(ix-1,iz))*.5, gz=(sample(ix,iz+1)-sample(ix,iz-1))*.5;
-   dx=dx*.22-gx*.78;dz=dz*.22-gz*.78;
-   const len=Math.hypot(dx,dz);if(len<1e-5)break;dx/=len;dz/=len;
-   x+=dx;z+=dz;if(x<2||z<2||x>N-3||z>N-3)break;
-   const nx=x|0,nz=z|0,nfx=x-nx,nfz=z-nz;
-   const nh=sample(nx,nz)*(1-nfx)*(1-nfz)+sample(nx+1,nz)*nfx*(1-nfz)+sample(nx,nz+1)*(1-nfx)*nfz+sample(nx+1,nz+1)*nfx*nfz;
-   const delta=nh-h,capacity=Math.max(-delta*.85,.012)*water;
-   if(sed>capacity){const deposit=Math.min(sed,(sed-capacity)*.28);heights[iz*N+ix]+=deposit;sed-=deposit}
-   else{const erode=Math.min((capacity-sed)*.22,Math.max(0,heights[iz*N+ix])*.18);heights[iz*N+ix]-=erode;sed+=erode}
-   water*=.965;if(water<.12)break;
-  }
- }
- const pos=[],uv=[],indices=[];
- for(let z=0;z<N;z++)for(let x=0;x<N;x++){
-  const u=x/(N-1),v=z/(N-1),h=heights[z*N+x];
-  pos.push(cx+(u-.5)*rx*2,h-8,cz+(v-.5)*rz*2);uv.push(u,v);
- }
- for(let z=0;z<N-1;z++)for(let x=0;x<N-1;x++){const a=z*N+x,b=a+N;indices.push(a,b,a+1,a+1,b,b+1)}
- const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
- const rock=new THREE.MeshStandardMaterial({color:0x77766f,roughness:.94,metalness:.02});
- const island=new THREE.Mesh(geo,rock);scene.add(island);
- // Darker, wet-looking lower skirts and fractured rock strata.
- const skirt=new THREE.Mesh(new THREE.CylinderGeometry(0,1,1,8),rock);skirt.visible=false;
- return {geo,heights,N,cx,cz,rx,rz,peak};
-}
-const islandData=[
- makeErodedIsland(81,OCEAN_X-900,OCEAN_Z-380,430,520,610),
- makeErodedIsland(177,OCEAN_X+160,OCEAN_Z-720,510,420,790),
- makeErodedIsland(293,OCEAN_X+1050,OCEAN_Z+250,390,470,540),
- makeErodedIsland(419,OCEAN_X-1050,OCEAN_Z+800,330,410,460)
-];
-// Waterfall ribbons follow carved valleys down each mountain face; translucent moving water sheets.
-const fallMat=new THREE.MeshStandardMaterial({color:0xa8e9f4,emissive:0x246b83,emissiveIntensity:.42,metalness:.12,roughness:.18,transparent:true,opacity:.88,side:THREE.DoubleSide,depthWrite:false});
-const waterfalls=[];
-function addWaterfall(data,angle,phase){
- const {cx,cz,rx,rz,peak}=data,pts=[];
- const startR=.12+phase*.025;
- for(let i=0;i<18;i++){
-  const t=i/17,r=startR+t*.86,a=angle+Math.sin(t*7+phase)*.12;
-  const x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r;
-  const y=-8+peak*Math.pow(Math.max(0,1-r*r),1.28);
-  pts.push(new THREE.Vector3(x,y+3,z));
- }
- const curve=new THREE.CatmullRomCurve3(pts),segments=64,verts=[],uv=[],ids=[];
- for(let i=0;i<=segments;i++){
-  const t=i/segments,p=curve.getPoint(t),tangent=curve.getTangent(t),side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-  const width=5+Math.sin(t*19+phase)*1.5;
-  for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,width*sign);verts.push(q.x,q.y,q.z);uv.push(sign===-1?0:1,t*5)}
-  if(i<segments){const a=i*2;ids.push(a,a+1,a+2,a+1,a+3,a+2)}
- }
- const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ids);g.computeVertexNormals();
- const m=fallMat.clone();m.onBeforeCompile=sh=>{sh.uniforms.uFallTime=oceanTime.uTime;sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uFallTime;");sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed.x+=sin(uv.y*8.0+uFallTime*2.2)*.45;");sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=.82+.18*sin(vUv.y*28.0-uFallTime*4.0);");};
- const meshFall=new THREE.Mesh(g,m);scene.add(meshFall);waterfalls.push(meshFall);
-}
-islandData.forEach((d,i)=>{for(let k=0;k<(i===1?3:2);k++)addWaterfall(d,(k/(i===1?3:2))*Math.PI*2+.4,i*3+k)});
-
+const {islandData,waterfalls}=createTerrainSystem({THREE,scene,oceanTime,seeded,OCEAN_X,OCEAN_Z});
 const cloudMat=new THREE.MeshStandardMaterial({color:0xd9a99a,emissive:0x492b36,emissiveIntensity:.18,roughness:1,transparent:true,opacity:.7});
 const clouds=[];for(let i=0;i<24;i++){const c=new THREE.Group();for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(23+(i*j%23),9,7),cloudMat);puff.position.set((j-2)*22,(j%2)*8,(j%3)*15);puff.scale.set(1.55,.55,1);c.add(puff)}scene.add(c);clouds.push(c)}
 

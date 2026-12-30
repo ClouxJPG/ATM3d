@@ -20,10 +20,10 @@ window.__mountainModuleStarted?.();
 
 const status=document.getElementById("status"),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.5,50000);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"default",failIfMajorPerformanceCaveat:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap}catch(error){console.error("WebGL initialization failed",error);status.textContent="Не удалось запустить 3D-графику: "+(error.message||"WebGL недоступен")+". Открой страницу в обычном Chrome или Safari.";document.getElementById("start").disabled=false;document.getElementById("start").textContent="ПОВТОРИТЬ";document.getElementById("start").onclick=()=>location.reload();throw error}document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9eaff,0x59665b,.75));
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"default",failIfMajorPerformanceCaveat:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.38;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap}catch(error){console.error("WebGL initialization failed",error);status.textContent="Не удалось запустить 3D-графику: "+(error.message||"WebGL недоступен")+". Открой страницу в обычном Chrome или Safari.";document.getElementById("start").disabled=false;document.getElementById("start").textContent="ПОВТОРИТЬ";document.getElementById("start").onclick=()=>location.reload();throw error}document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe4f0ff,0x626b5b,1.05));
 const sun=new THREE.DirectionalLight(0xffe4c4,2.25);sun.position.set(-1800,2600,1700);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-2600;sun.shadow.camera.right=2600;sun.shadow.camera.top=2600;sun.shadow.camera.bottom=-2600;sun.shadow.camera.near=10;sun.shadow.camera.far=7000;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;scene.add(sun);
-const Z=14,CX=8551,CY=5791,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*5,GRID=512;
+const Z=14,CX=8551,CY=5791,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*5,GRID=640;
 const spawnX=(8551.964586666666-(CX+.5))*TILE,spawnZ=(5789.295905254015-(CY+.5))*TILE;
 async function getBitmap(url){let lastError;for(let attempt=0;attempt<2;attempt++){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{const res=await fetch(url,{mode:"cors",cache:attempt?"reload":"default",signal:controller.signal});if(!res.ok)throw Error("HTTP "+res.status);const blob=await res.blob();if(!blob.size)throw Error("Пустой ответ сервера");return await createImageBitmap(blob)}catch(err){lastError=err}finally{clearTimeout(timer)}await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)))}throw lastError}
 async function getTile(kind,x,y){
@@ -68,7 +68,7 @@ async function stitchTiles(kind){
 function decodeHeight(data,x,y){const ix=THREE.MathUtils.clamp(Math.round(x),0,1279),iy=THREE.MathUtils.clamp(Math.round(y),0,1279),i=(iy*1280+ix)*4;return data[i]*256+data[i+1]+data[i+2]/256-32768}
 function makeTerrain(demCanvas){const pixels=demCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,1280,1280).data;if(pixels.length!==1280*1280*4)throw new Error("DEM texture has invalid dimensions");const sample=(u,v)=>{const px=THREE.MathUtils.clamp(u*1279,0,1279),py=THREE.MathUtils.clamp(v*1279,0,1279),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(1279,x0+1),y1=Math.min(1279,y0+1),tx=px-x0,ty=py-y0,a=decodeHeight(pixels,x0,y0)*(1-tx)+decodeHeight(pixels,x1,y0)*tx,b=decodeHeight(pixels,x0,y1)*(1-tx)+decodeHeight(pixels,x1,y1)*tx;return a*(1-ty)+b*ty};
 const base=sample(.5+spawnX/WORLD,.5+spawnZ/WORLD),positions=new Float32Array((GRID+1)*(GRID+1)*3),uvs=new Float32Array((GRID+1)*(GRID+1)*2);let p=0,t=0;
-for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){const u=i/GRID,v=j/GRID;positions[p++]=(u-.5)*WORLD;positions[p++]=(sample(u,v)-base)*1.58;positions[p++]=(v-.5)*WORLD;uvs[t++]=u;uvs[t++]=1-v}
+for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){const u=i/GRID,v=j/GRID;positions[p++]=(u-.5)*WORLD;positions[p++]=(sample(u,v)-base)*2.15;positions[p++]=(v-.5)*WORLD;uvs[t++]=u;uvs[t++]=1-v}
 const indices=new Uint32Array(GRID*GRID*6);let ip=0;for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){const a=j*(GRID+1)+i,b=a+GRID+1;indices[ip++]=a;indices[ip++]=b;indices[ip++]=a+1;indices[ip++]=b;indices[ip++]=b+1;indices[ip++]=a+1}
 const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.BufferAttribute(uvs,2));geo.setIndex(new THREE.BufferAttribute(indices,1));geo.computeVertexNormals();
 const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.98});
@@ -77,10 +77,10 @@ float elevation=vTerrainElevation+uBaseElevation;
 float n=tFbm(vTerrainWorld.xz*.018);
 float fine=tFbm(vTerrainWorld.xz*.095);
 float patch=n*.72+fine*.28;
-vec3 moss=mix(vec3(.105,.155,.075),vec3(.22,.285,.12),patch);
-vec3 meadow=mix(vec3(.16,.225,.075),vec3(.36,.39,.16),patch);
+vec3 moss=mix(vec3(.13,.19,.085),vec3(.28,.36,.15),patch);
+vec3 meadow=mix(vec3(.20,.29,.085),vec3(.43,.48,.19),patch);
 vec3 highGrass=mix(vec3(.22,.235,.14),vec3(.43,.39,.25),patch);
-vec3 rock=mix(vec3(.25,.255,.24),vec3(.48,.445,.39),patch);
+vec3 rock=mix(vec3(.31,.32,.31),vec3(.58,.54,.47),patch);
 vec3 alpine=mix(moss,meadow,smoothstep(720.,1050.,elevation));
 alpine=mix(alpine,highGrass,smoothstep(1450.,2050.,elevation));
 float steep=1.0-clamp(vTerrainNormal.y,0.0,1.0);
@@ -89,8 +89,8 @@ alpine=mix(alpine,vec3(.67,.66,.61),smoothstep(2850.,3450.,elevation)*.78);
 float grain=(fine-.5)*.11;
 diffuseColor.rgb=alpine+grain;`);};
 const terrain=new THREE.Mesh(geo,material);terrain.receiveShadow=true;scene.add(terrain);
-return {sampleWorld(x,z){return (sample(THREE.MathUtils.clamp(x/WORLD+.5,0,1),THREE.MathUtils.clamp(z/WORLD+.5,0,1))-base)*1.58},findSummit(){let best={x:0,z:0,y:-Infinity};const margin=.09;for(let j=Math.ceil(GRID*margin);j<=Math.floor(GRID*(1-margin));j++)for(let i=Math.ceil(GRID*margin);i<=Math.floor(GRID*(1-margin));i++){const u=i/GRID,v=j/GRID,x=(u-.5)*WORLD,z=(v-.5)*WORLD,y=(sample(u,v)-base)*1.58;if(y>best.y)best={x,z,y}}return best},base}}
-function loadSky(){scene.background=null;scene.environment=null;const skyGeo=new THREE.SphereGeometry(18000,32,20);const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:"varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`precision highp float;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float h=max(d.y,0.);vec3 zenith=vec3(.13,.16,.27),upper=vec3(.38,.29,.37),horizon=vec3(.78,.53,.43),gold=vec3(1.,.76,.57);vec3 col=mix(horizon,upper,smoothstep(0.,.48,h));col=mix(col,zenith,smoothstep(.38,.95,h));float band=exp(-pow((d.y-.055)*17.,2.));col=mix(col,gold,band*.22);vec3 sunDir=normalize(vec3(-.72,.105,-.62));float sun=pow(max(dot(d,sunDir),0.),420.);float glow=pow(max(dot(d,sunDir),0.),12.);col+=vec3(1.,.68,.46)*sun*1.35+vec3(1.,.52,.34)*glow*.28;gl_FragColor=vec4(col,1.);}`});scene.add(new THREE.Mesh(skyGeo,skyMat));const ambient=new THREE.HemisphereLight(0xdce9ff,0x35414b,.92);scene.add(ambient);sun.color.set(0xffdfbd);sun.intensity=2.25;sun.position.set(-1800,2600,1700);}
+return {sampleWorld(x,z){return (sample(THREE.MathUtils.clamp(x/WORLD+.5,0,1),THREE.MathUtils.clamp(z/WORLD+.5,0,1))-base)*2.15},findSummit(){let best={x:0,z:0,y:-Infinity};const margin=.09;for(let j=Math.ceil(GRID*margin);j<=Math.floor(GRID*(1-margin));j++)for(let i=Math.ceil(GRID*margin);i<=Math.floor(GRID*(1-margin));i++){const u=i/GRID,v=j/GRID,x=(u-.5)*WORLD,z=(v-.5)*WORLD,y=(sample(u,v)-base)*2.15;if(y>best.y)best={x,z,y}}return best},base}}
+function loadSky(){scene.background=null;scene.environment=null;const skyGeo=new THREE.SphereGeometry(18000,32,20);const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:"varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`precision highp float;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float h=max(d.y,0.);vec3 zenith=vec3(.13,.16,.27),upper=vec3(.38,.29,.37),horizon=vec3(.78,.53,.43),gold=vec3(1.,.76,.57);vec3 col=mix(horizon,upper,smoothstep(0.,.48,h));col=mix(col,zenith,smoothstep(.38,.95,h));float band=exp(-pow((d.y-.055)*17.,2.));col=mix(col,gold,band*.12);vec3 sunDir=normalize(vec3(-.50,.72,.47));float sun=pow(max(dot(d,sunDir),0.),420.);float glow=pow(max(dot(d,sunDir),0.),12.);col+=vec3(1.,.76,.58)*sun*1.2+vec3(1.,.64,.46)*glow*.20;gl_FragColor=vec4(col,1.);}`});scene.add(new THREE.Mesh(skyGeo,skyMat));const ambient=new THREE.HemisphereLight(0xdce9ff,0x35414b,.92);scene.add(ambient);sun.color.set(0xffdfbd);sun.intensity=2.25;sun.position.set(-1800,2600,1700);}
 
 function makeFirGeometry(){
  const sides=12,rings=[{y:0,r:.12},{y:2.2,r:3.5},{y:4.7,r:3.0},{y:7.8,r:2.55},{y:11.2,r:2.05},{y:14.8,r:1.55},{y:18.2,r:1.08},{y:21.5,r:.68},{y:24.4,r:.30},{y:26,r:0}];
@@ -107,7 +107,7 @@ function addAlpineForest(){
   const h=terrain.sampleWorld(x,z),slope=Math.max(Math.abs(terrain.sampleWorld(x+12,z)-h),Math.abs(terrain.sampleWorld(x,z+12)-h));
   if(h<8||h>390||slope>11)continue;
   const riverX=spawnX+Math.sin(((z/WORLD)+.47)/.94*Math.PI*2.2)*24;
-  if(Math.abs(x-riverX)<88)continue;
+  if(Math.abs(x-riverX)<112)continue;
   const scale=.62+rand()*.78,rot=rand()*Math.PI*2;
   dummy.position.set(x,h+13*scale,z);dummy.rotation.set(0,rot,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trees.setMatrixAt(used,dummy.matrix);
   color.setHSL(.335+rand()*.045,.38,.115+rand()*.105);trees.setColorAt(used,color);used++;
@@ -128,16 +128,16 @@ function makeAtmospherePass(){
  float fbm(vec3 p){float v=0.,a=.55;for(int i=0;i<3;i++){v+=noise3(p)*a;p=p*2.03+vec3(13.1,7.7,3.4);a*=.48;}return v;}
  float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash3(vec3(i,0.)),hash3(vec3(i+vec2(1,0),0.)),f.x),mix(hash3(vec3(i+vec2(0,1),0.)),hash3(vec3(i+vec2(1,1),0.)),f.x),f.y);}
  void main(){vec3 base=texture2D(uScene,vUv).rgb;float depth=texture2D(uDepth,vUv).r;vec2 ndc=vUv*2.-1.;vec4 vp=uInvProjection*vec4(ndc,depth*2.-1.,1.);vp/=max(vp.w,.00001);vec3 origin=(uCameraWorld*vec4(0.,0.,0.,1.)).xyz;vec3 ray=normalize((uCameraWorld*vec4(normalize(vp.xyz),0.)).xyz);float dist=depth>.99999?18000.:min(length(vp.xyz),18000.);
- float fogT=1.;vec3 fogCol=vec3(.86,.55,.43);for(int i=0;i<18;i++){float d=(float(i)+.5)/18.*dist;vec3 p=origin+ray*d;float vertical=exp(-max(p.y-15.,0.)/245.)*exp(-max(15.-p.y,0.)/480.);float n=noise2(p.xz*.00115+vec2(uTime*.004,-uTime*.002));float density=vertical*(.000075+smoothstep(.34,.84,n)*.000085);fogT*=exp(-density*(dist/18.));}
- vec3 color=mix(fogCol,base,fogT);float cloudT=1.;for(int j=0;j<20;j++){float d=(float(j)+.5)/20.*dist;vec3 p=origin+ray*d;float band=smoothstep(560.,760.,p.y)*(1.-smoothstep(1220.,1480.,p.y));if(band>.001){vec3 q=p*vec3(.00082,.0024,.00082)+vec3(uTime*.006,0.,-uTime*.003);float n=fbm(q);float detail=smoothstep(.42,.72,noise3(q*2.4+vec3(4.2,0.,8.1)));float density=band*smoothstep(.47,.69,n)*(.00024+detail*.00018);cloudT*=exp(-density*(dist/20.)*1.35);}}
- float cloudAlpha=1.-cloudT;vec3 cloudColor=mix(vec3(.76,.80,.88),vec3(.98,.77,.65),clamp(.65+ray.y*.25,0.,1.));color=mix(color,cloudColor,cloudAlpha*.48);vec2 rayDelta=vUv-uSunScreen;float rayRadius=length(rayDelta);float rayAngle=atan(rayDelta.y,rayDelta.x);float rayNoise=.5+.5*sin(rayAngle*19.0+sin(rayAngle*7.0)*2.0);float shafts=pow(max(rayNoise,0.0),9.0)*exp(-rayRadius*5.2)*smoothstep(.015,.16,rayRadius)*uSunEnabled;color+=vec3(1.0,.73,.48)*shafts*.105;gl_FragColor=vec4(color,1.);}
+ float fogT=1.;vec3 fogCol=vec3(.86,.55,.43);for(int i=0;i<18;i++){float d=(float(i)+.5)/18.*dist;vec3 p=origin+ray*d;float vertical=exp(-max(p.y-15.,0.)/245.)*exp(-max(15.-p.y,0.)/480.);float n=noise2(p.xz*.00115+vec2(uTime*.004,-uTime*.002));float density=vertical*(.000012+smoothstep(.38,.86,n)*.000018);fogT*=exp(-density*(dist/18.));}
+ vec3 color=mix(fogCol,base,fogT);float cloudT=1.;for(int j=0;j<20;j++){float d=(float(j)+.5)/20.*dist;vec3 p=origin+ray*d;float band=smoothstep(560.,760.,p.y)*(1.-smoothstep(1220.,1480.,p.y));if(band>.001){vec3 q=p*vec3(.00082,.0024,.00082)+vec3(uTime*.006,0.,-uTime*.003);float n=fbm(q);float detail=smoothstep(.42,.72,noise3(q*2.4+vec3(4.2,0.,8.1)));float density=band*smoothstep(.47,.69,n)*(.000025+detail*.000018);cloudT*=exp(-density*(dist/20.)*1.35);}}
+ float cloudAlpha=1.-cloudT;vec3 cloudColor=mix(vec3(.76,.80,.88),vec3(.98,.77,.65),clamp(.65+ray.y*.25,0.,1.));color=mix(color,cloudColor,cloudAlpha*.24);vec2 rayDelta=vUv-uSunScreen;float rayRadius=length(rayDelta);float halo=exp(-rayRadius*22.0)*uSunEnabled;float rayAngle=atan(rayDelta.y,rayDelta.x);float broadRay=.5+.5*sin(rayAngle*7.0+sin(rayAngle*3.0)*1.4);float shafts=pow(broadRay,5.0)*exp(-rayRadius*4.2)*smoothstep(.025,.19,rayRadius)*uSunEnabled;color+=vec3(1.0,.78,.57)*(halo*.075+shafts*.035);gl_FragColor=vec4(color,1.);}
  `,depthTest:false,depthWrite:false,toneMapped:true});
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);quad.frustumCulled=false;passScene.add(quad);
  function resize(){const d=Math.min(devicePixelRatio,1.25);target.setSize(Math.max(1,Math.floor(innerWidth*d)),Math.max(1,Math.floor(innerHeight*d)))}
  resize();return{render(time){camera.updateMatrixWorld();material.uniforms.uInvProjection.value.copy(camera.projectionMatrixInverse);material.uniforms.uCameraWorld.value.copy(camera.matrixWorld);const sunScreen=sun.position.clone().project(camera);material.uniforms.uSunScreen.value.set(sunScreen.x*.5+.5,sunScreen.y*.5+.5);material.uniforms.uSunEnabled.value=(sunScreen.z<1&&sunScreen.z>-1&&Math.abs(sunScreen.x)<1.5&&Math.abs(sunScreen.y)<1.5)?1:0;material.uniforms.uTime.value=time;renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(passScene,passCamera)},resize,dispose(){target.dispose();material.dispose();quad.geometry.dispose()}};
 }
 function addRiver(){
- const segments=720,across=56,width=132,positions=[],uvs=[],indices=[];
+ const segments=800,across=64,width=176,positions=[],uvs=[],indices=[];
  for(let i=0;i<=segments;i++){const v=i/segments,z=-WORLD*.47+v*WORLD*.94;const centerX=spawnX+Math.sin(v*Math.PI*2.2)*24+Math.sin(v*9.1)*7;for(let j=0;j<=across;j++){const u=j/across,x=centerX+(u-.5)*width;positions.push(x,terrain.sampleWorld(x,z)+.65,z);uvs.push(u,v)}}
  for(let i=0;i<segments;i++)for(let j=0;j<across;j++){const a=i*(across+1)+j,b=a+across+1;indices.push(a,b,a+1,b,b+1,a+1)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();

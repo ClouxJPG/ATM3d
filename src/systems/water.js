@@ -1,6 +1,7 @@
 // River and open-ocean rendering system.
 import {createTerrainSystem} from "./terrain.js";
 export function createWaterSystem({THREE,scene,riverX,CHUNK,seeded}){
+const riverChunks=new Map();
 const waveUniforms={uTime:{value:0}};
 const waterMat=new THREE.MeshStandardMaterial({
  color:0x167b91,emissive:0x062b36,emissiveIntensity:.22,
@@ -42,7 +43,7 @@ waterMat.onBeforeCompile=shader=>{
  waterColor+=vec3(.38,.49,.48)*glint*.38;
  diffuseColor.rgb*=waterColor;`);
 };
-waterMat.customProgramCacheKey=()=>"skyline-gerstner-stable-water-v6";
+waterMat.customProgramCacheKey=()=>"skyline-gerstner-stable-water-v7";
 
 function buildRiverChunk(iz){
  const z0=iz*CHUNK-CHUNK/2;
@@ -57,7 +58,7 @@ function buildRiverChunk(iz){
 // Remote ocean basin: a natural destination beyond the city, with islands carved by hydraulic erosion.
 const OCEAN_X=2250,OCEAN_Z=-2550,OCEAN_RADIUS=2700;
 const oceanMat=new THREE.MeshStandardMaterial({color:0x07536b,metalness:.22,roughness:.24,side:THREE.DoubleSide});
-const oceanGeo=new THREE.PlaneGeometry(6200,6200,1,1);
+const oceanGeo=new THREE.PlaneGeometry(6200,6200,144,144);
 const ocean=new THREE.Mesh(oceanGeo,oceanMat);ocean.rotation.x=-Math.PI/2;ocean.position.set(OCEAN_X,-7.65,OCEAN_Z);scene.add(ocean);
 const oceanTime={uTime:{value:0}};
 oceanMat.onBeforeCompile=sh=>{
@@ -73,7 +74,7 @@ oceanMat.onBeforeCompile=sh=>{
  diffuseColor.rgb*=vec3(.48+.13*rip,.72+.16*rip,.82+.16*rip);
  diffuseColor.rgb+=vec3(.08,.16,.18)*streak;`);
 };
-oceanMat.customProgramCacheKey=()=>"skyline-open-ocean-v1";
+oceanMat.customProgramCacheKey=()=>"skyline-open-ocean-v2";
 const {islandData,waterfalls}=createTerrainSystem({THREE,scene,oceanTime,seeded,OCEAN_X,OCEAN_Z});
 
 return {waveUniforms,waterMat,riverChunks,buildRiverChunk,oceanTime,OCEAN_X,OCEAN_Z,OCEAN_RADIUS,islandData,waterfalls};

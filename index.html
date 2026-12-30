@@ -68,7 +68,7 @@ function makeTerrain(demCanvas,satCanvas){const pixels=demCanvas.getContext("2d"
 const base=sample(.5+spawnX/WORLD,.5+spawnZ/WORLD),positions=new Float32Array((GRID+1)*(GRID+1)*3),uvs=new Float32Array((GRID+1)*(GRID+1)*2);let p=0,t=0;
 for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){const u=i/GRID,v=j/GRID;positions[p++]=(u-.5)*WORLD;positions[p++]=(sample(u,v)-base)*1.12;positions[p++]=(v-.5)*WORLD;uvs[t++]=u;uvs[t++]=1-v}
 const indices=new Uint32Array(GRID*GRID*6);let ip=0;for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){const a=j*(GRID+1)+i,b=a+GRID+1;indices[ip++]=a;indices[ip++]=b;indices[ip++]=a+1;indices[ip++]=b;indices[ip++]=b+1;indices[ip++]=a+1}
-const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
+const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));geo.setAttribute("uv",new THREE.BufferAttribute(uvs,2));geo.setIndex(new THREE.BufferAttribute(indices,1));geo.computeVertexNormals();
 const tex=new THREE.CanvasTexture(satCanvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
 const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.96}));terrain.receiveShadow=true;scene.add(terrain);
 return {sampleWorld(x,z){return (sample(THREE.MathUtils.clamp(x/WORLD+.5,0,1),THREE.MathUtils.clamp(z/WORLD+.5,0,1))-base)*1.12},base}}

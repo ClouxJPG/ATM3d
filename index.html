@@ -21,8 +21,45 @@ const sun=new THREE.DirectionalLight(0xffedcf,1.8);sun.position.set(-4500,6500,2
 const Z=14,CX=17103,CY=5789,TILE=40075016.686*Math.cos(46.6*Math.PI/180)/Math.pow(2,Z),WORLD=TILE*3,GRID=900;
 const spawnX=(17103.929173333332-(CX+.5))*TILE,spawnZ=(5789.295905254015-(CY+.5))*TILE;
 async function getBitmap(url){let lastError;for(let attempt=0;attempt<3;attempt++){try{const res=await fetch(url,{mode:"cors",cache:attempt?"reload":"default"});if(!res.ok)throw Error("HTTP "+res.status);return await createImageBitmap(await res.blob())}catch(err){lastError=err;await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}}throw lastError}
-async function getTile(kind,x,y){const urls=kind==="dem"?["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png","https://elevation-tiles-prod.s3.amazonaws.com/terrarium/"+Z+"/"+x+"/"+y+".png"]:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x,"https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x];let error;for(const url of urls){try{return await getBitmap(url)}catch(e){error=e}}throw error}
-async function stitchTiles(kind){const canvas=document.createElement("canvas");canvas.width=768;canvas.height=768;const ctx=canvas.getContext("2d",{willReadFrequently:kind==="dem"}),jobs=[];for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,promise:getTile(kind,x,y)})}const settled=await Promise.allSettled(jobs.map(j=>j.promise)),loaded=[];for(let i=0;i<settled.length;i++)if(settled[i].status==="fulfilled")loaded.push({row:jobs[i].row,col:jobs[i].col,bitmap:settled[i].value});if(!loaded.length)throw Error("Не удалось получить тайлы "+kind+" с серверов карт");for(let i=0;i<jobs.length;i++){const job=jobs[i],hit=settled[i];let bitmap;if(hit.status==="fulfilled")bitmap=hit.value;else{let nearest=loaded[0],distance=Infinity;for(const item of loaded){const d=Math.abs(item.row-job.row)+Math.abs(item.col-job.col);if(d<distance){distance=d;nearest=item}}bitmap=nearest.bitmap;console.warn("Missing "+kind+" tile",job.row,job.col,"using nearest tile")}ctx.drawImage(bitmap,job.col*256,job.row*256,256,256)}for(const item of loaded)item.bitmap.close();return canvas}
+async function getTile(kind,x,y){
+ const urls=kind==="dem"?[
+  "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/"+Z+"/"+x+"/"+y+".png",
+  "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png"
+ ]:[
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x,
+  "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+Z+"/"+y+"/"+x
+ ];
+ let error;
+ for(const url of urls){try{return await getBitmap(url)}catch(e){error=e}}
+ if(kind==="dem"){
+  try{
+   const parent=await getBitmap("https://elevation-tiles-prod.s3.amazonaws.com/terrarium/"+(Z-1)+"/"+Math.floor(x/2)+"/"+Math.floor(y/2)+".png");
+   const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;
+   const ctx=canvas.getContext("2d",{willReadFrequently:true});
+   ctx.drawImage(parent,(x%2)*128,(y%2)*128,128,128,0,0,256,256);parent.close();
+   console.warn("DEM z14 unavailable; using parent z13 tile",x,y);return await createImageBitmap(canvas);
+  }catch(e){error=e}
+ }else{
+  try{return await getBitmap("https://tile.openstreetmap.org/"+Z+"/"+x+"/"+y+".png")}catch(e){error=e}
+ }
+ throw new Error(kind==="dem"?"DEM tile "+x+"/"+y+": "+(error?.message||"network error"):"Satellite tile "+x+"/"+y+": "+(error?.message||"network error"));
+}
+async function stitchTiles(kind){
+ const canvas=document.createElement("canvas");canvas.width=768;canvas.height=768;
+ const ctx=canvas.getContext("2d",{willReadFrequently:kind==="dem"}),jobs=[];
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=CX+col-1,y=CY+row-1;jobs.push({row,col,promise:getTile(kind,x,y)})}
+ const settled=await Promise.allSettled(jobs.map(j=>j.promise)),loaded=[];
+ for(let i=0;i<settled.length;i++)if(settled[i].status==="fulfilled")loaded.push({row:jobs[i].row,col:jobs[i].col,bitmap:settled[i].value});
+ if(!loaded.length)throw Error((kind==="dem"?"Рельеф":"Спутниковые снимки")+": все источники недоступны. "+(settled.find(x=>x.status==="rejected")?.reason?.message||"Проверьте интернет"));
+ for(let i=0;i<jobs.length;i++){
+  const job=jobs[i],hit=settled[i];let bitmap;
+  if(hit.status==="fulfilled")bitmap=hit.value;
+  else{let nearest=loaded[0],distance=Infinity;for(const item of loaded){const d=Math.abs(item.row-job.row)+Math.abs(item.col-job.col);if(d<distance){distance=d;nearest=item}}bitmap=nearest.bitmap;console.warn("Missing "+kind+" tile",job.row,job.col,"using nearest tile",hit.reason)}
+  ctx.drawImage(bitmap,job.col*256,job.row*256,256,256);
+ }
+ for(const item of loaded)item.bitmap.close();
+ return canvas;
+}
 function decodeHeight(data,x,y){const ix=THREE.MathUtils.clamp(Math.round(x),0,767),iy=THREE.MathUtils.clamp(Math.round(y),0,767),i=(iy*768+ix)*4;return data[i]*256+data[i+1]+data[i+2]/256-32768}
 function makeTerrain(demCanvas,satCanvas){const pixels=demCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,768,768).data;const sample=(u,v)=>{const px=THREE.MathUtils.clamp(u*767,0,767),py=THREE.MathUtils.clamp(v*767,0,767),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(767,x0+1),y1=Math.min(767,y0+1),tx=px-x0,ty=py-y0,a=decodeHeight(pixels,x0,y0)*(1-tx)+decodeHeight(pixels,x1,y0)*tx,b=decodeHeight(pixels,x0,y1)*(1-tx)+decodeHeight(pixels,x1,y1)*tx;return a*(1-ty)+b*ty};
 const base=sample(.5+spawnX/WORLD,.5+spawnZ/WORLD),positions=new Float32Array((GRID+1)*(GRID+1)*3),uvs=new Float32Array((GRID+1)*(GRID+1)*2),indices=[];let p=0,t=0;

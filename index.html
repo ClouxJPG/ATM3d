@@ -270,8 +270,6 @@ function buildCityChunk(ix,iz){
  const x0=ix*CHUNK,z0=iz*CHUNK;
  if(x0+CHUNK/2>OCEAN_X-2700&&x0-CHUNK/2<OCEAN_X+2700&&z0+CHUNK/2>OCEAN_Z-2700&&z0-CHUNK/2<OCEAN_Z+2700){cityChunks.set(ix+","+iz,root);return}
  const r=seeded((Math.imul(ix,73856093)^Math.imul(iz,19349663)^741)>>>0);
- const root=new THREE.Group();root.name="city-chunk-"+ix+"-"+iz;scene.add(root);
- const x0=ix*CHUNK,z0=iz*CHUNK,r=seeded((Math.imul(ix,73856093)^Math.imul(iz,19349663)^741)>>>0);
  // A connected street grid forms the block structure; parcels are filled by grammar-generated buildings.
  for(let k=0;k<5;k++){
   const p=-CHUNK/2+k*CHUNK/4,segment=CHUNK/56;

@@ -28,6 +28,7 @@ waterMat.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace("#include <common>",`#include <common>
  uniform float uTime;
  varying vec3 vRiverWorld;`);
+ shader.fragmentShader=shader.fragmentShader.replace("#include <normal_fragment_begin>",`#include <normal_fragment_begin>\n vec3 riverGeomNormal=normalize(cross(dFdx(vRiverWorld),dFdy(vRiverWorld)));\n if(riverGeomNormal.y<0.0)riverGeomNormal=-riverGeomNormal;\n normal=normalize(mix(normal,riverGeomNormal,.96));`);
  shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
  float center=sin(vRiverWorld.z*.00125)*105.0+sin(vRiverWorld.z*.0028)*27.0;
  float edge=abs(vRiverWorld.x-center);
@@ -68,6 +69,7 @@ oceanMat.onBeforeCompile=sh=>{
  transformed.y+=.75*sin(position.x*.018+uTime*.7)*cos(position.y*.013-uTime*.48)+.28*sin(position.y*.047+uTime);
  vOceanPos=(modelMatrix*vec4(transformed,1.0)).xyz;`);
  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uTime; varying vec3 vOceanPos;");
+ sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\\nvec3 oceanGeomNormal=normalize(cross(dFdx(vOceanPos),dFdy(vOceanPos)));\\nif(oceanGeomNormal.y<0.0)oceanGeomNormal=-oceanGeomNormal;\\nnormal=normalize(mix(normal,oceanGeomNormal,.92));");
  sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
  float rip=sin(vOceanPos.x*.035+vOceanPos.z*.027+uTime)*.5+.5;
  float streak=pow(max(0.0,sin(vOceanPos.x*.012-vOceanPos.z*.018-uTime*.7)),14.0);

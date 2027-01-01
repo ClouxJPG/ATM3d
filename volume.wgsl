@@ -18,10 +18,10 @@ fn voxel(x:i32,y:i32,z:i32)->f32{
   let xx=clamp(x,0,nx-1);let yy=clamp(y,0,ny-1);let zz=clamp(z,0,nz-1);
   let i=u32((zz*ny+yy)*nx+xx);
   let m=moisture[i];
-  return max(0.0,m.y+m.z);
+  return max(0.0,m.y+m.z+m.w);
 }
 fn density(p:vec3<f32>)->f32{
-  let g=(p+vec3<f32>(0.5))*vec3<f32>(rp.dims.xyz)-vec3<f32>(0.5);
+  let g=(p/vec3<f32>(0.5,0.3333333,0.5)+vec3<f32>(1.0))*0.5*vec3<f32>(rp.dims.xyz)-vec3<f32>(0.5);
   let b=vec3<i32>(floor(g));let f=fract(g);
   let c000=voxel(b.x,b.y,b.z);let c100=voxel(b.x+1,b.y,b.z);
   let c010=voxel(b.x,b.y+1,b.z);let c110=voxel(b.x+1,b.y+1,b.z);
@@ -45,8 +45,9 @@ fn fragmentMain(@builtin(position) frag:vec4<f32>)->@location(0) vec4<f32>{
   let ndc=vec2<f32>((frag.x/rp.view.z)*2.0-1.0,1.0-(frag.y/rp.view.w)*2.0);
   let ray=normalize(forward+right*ndc.x*aspect*tanHalf+up*ndc.y*tanHalf);
   let inv=1.0/ray;
-  let t0=(-vec3<f32>(0.5)-origin)*inv;
-  let t1=(vec3<f32>(0.5)-origin)*inv;
+  let halfSize=vec3<f32>(0.5,0.3333333,0.5);
+  let t0=(-halfSize-origin)*inv;
+  let t1=(halfSize-origin)*inv;
   let lo=min(t0,t1);let hi=max(t0,t1);
   let near=max(max(lo.x,lo.y),lo.z);let far=min(min(hi.x,hi.y),hi.z);
   let sky=mix(vec3<f32>(0.018,0.035,0.060),vec3<f32>(0.10,0.18,0.27),clamp(ndc.y*0.5+0.5,0.0,1.0));

@@ -83,7 +83,7 @@ async function init(){
  renderContext.configure({device,format:renderFormat,alphaMode:"opaque"});
  const nx=48,ny=32,nz=48,count=nx*ny*nz,dx=250,dt=1.0;
  status("Компилируются вычислительное ядро и объёмный 3D-рендерер…");
- const [physicsResponse,renderResponse]=await Promise.all([fetch("./physics.wgsl?v=a5da590"),fetch("./volume.wgsl?v=a5da590")]);
+ const [physicsResponse,renderResponse]=await Promise.all([fetch("./physics.wgsl?v=747c9e8"),fetch("./volume.wgsl?v=747c9e8")]);
  if(!physicsResponse.ok)throw Error("Не загрузился physics.wgsl");
  if(!renderResponse.ok)throw Error("Не загрузился volume.wgsl");
  const physicsModule=device.createShaderModule({code:await physicsResponse.text()});

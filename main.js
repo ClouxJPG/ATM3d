@@ -81,7 +81,7 @@ async function init(){
  if(!renderContext)throw Error("Не удалось создать WebGPU-контекст для 3D-просмотра.");
  renderFormat=navigator.gpu.getPreferredCanvasFormat();
  renderContext.configure({device,format:renderFormat,alphaMode:"opaque"});
- const nx=48,ny=32,nz=48,count=nx*ny*nz,dx=250,dt=.08;
+ const nx=48,ny=32,nz=48,count=nx*ny*nz,dx=250,dt=1.0;
  status("Компилируются вычислительное ядро и объёмный 3D-рендерер…");
  const [physicsResponse,renderResponse]=await Promise.all([fetch("./physics.wgsl?v=a5da590"),fetch("./volume.wgsl?v=a5da590")]);
  if(!physicsResponse.ok)throw Error("Не загрузился physics.wgsl");
@@ -110,7 +110,7 @@ async function init(){
  for(const b of pressure)device.queue.writeBuffer(b,0,p0);
  const params=new ArrayBuffer(48),u=new DataView(params);
  [nx,ny,nz,count].forEach((v,i)=>u.setUint32(i*4,v,true));
- [dx,dt,1/dx,.8,.015,.7,.12,.7].forEach((v,i)=>u.setFloat32(16+i*4,v,true));
+ [dx,dt,1/dx,.0327,.015,.7,.12,5.0].forEach((v,i)=>u.setFloat32(16+i*4,v,true));
  device.queue.writeBuffer(uniform,0,params);
  const computeLayout=device.createBindGroupLayout({entries:[
   {binding:0,visibility:GPUShaderStage.COMPUTE,buffer:{type:"uniform"}},
@@ -142,7 +142,7 @@ async function tick(){
  let pass=e.beginComputePass();
  dispatch(pass,s.pipelines.advect,groups(s.fi,fo,s.mi,mo,s.pi,1-s.pi));pass.end();
  let pi=s.pi;
- for(let n=0;n<12;n++){
+ for(let n=0;n<20;n++){
   const po=1-pi;pass=e.beginComputePass();
   dispatch(pass,s.pipelines.pressureJacobi,groups(fo,s.fi,mo,s.mi,pi,po));pass.end();pi=po;
  }

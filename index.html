@@ -546,7 +546,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();if(S.mode=='orbit')O.d=cl(O.d
 
 // ---------- запуск WebGPU и визуализация ----------
 function resize(){
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);
+  const dpr=Math.min(Math.max(.35,(window.devicePixelRatio||1)*qEff),1.75);
   const w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   if(fx.width!==w||fx.height!==h){fx.width=w;fx.height=h}

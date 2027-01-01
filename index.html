@@ -260,9 +260,9 @@ fn dens(p:vec3<f32>,lite:bool)->vec4<f32>{
   if(qc<1e-5&&qr+qn+qg<2e-5){return vec4<f32>(0.);}
   let ice=smoothstep(5.5,8.5,p.y);
   let c=smoothstep(.025,.16,qc/1.2e-3);
-  let baseJ=clamp(R[10].z/DXK,0.,f32(NY-1)-.001);
+  let baseJ=clamp(R[10].z/DXK-1.,0.,f32(NY-1)-.001);
   let baseW=samp(oV+N,vec3<f32>(q.x,baseJ,q.z));
-  let cloudFoot=smoothstep(.18,.85,baseW);
+  let cloudFoot=smoothstep(.08,.38,baseW);
   var e=.5;var cau=0.;
   let nq=vec3<f32>(p.x*(1.-.6*ice),p.y,p.z*(1.-.6*ice))*2.4;
   if(!lite){e=.72*fbm(nq)+.28*nz3(nq*.55);cau=.045*(nz3(nq*1.35)-.5)*step(.3,c)*(1.-ice);}

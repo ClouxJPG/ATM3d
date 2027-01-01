@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const statusEl=$("#status"),canvas=$("#slice"),ctx=canvas.getContext("2d",{alpha:false});
 let device,solver,run=false,raf=0,steps=0;
 const presets={
- humid:{humidity:98,thermal:1.2,windX:0,windZ:0,seedRadius:5},
+ humid:{humidity:100,thermal:2.0,windX:0,windZ:0,seedRadius:5},
  dry:{humidity:48,thermal:1.8,windX:2,windZ:0,seedRadius:4},
  weak:{humidity:88,thermal:.35,windX:0,windZ:0,seedRadius:5},
  strong:{humidity:100,thermal:2.8,windX:1,windZ:-1,seedRadius:7}
@@ -80,7 +80,7 @@ async function init(){
  const f0=new Float32Array(count*4),m0=new Float32Array(count*4),p0=new Float32Array(count);
  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
   const i=(z*ny+y)*nx+x,h=y*dx,r2=(x-nx*.5)**2+(z-nz*.5)**2;
-  const qsat=.012*Math.exp(-.055*h/1000);
+  const qsat=.0145*Math.exp(-.065*h/1000);
   m0[i*4]=qsat*humidity;
   m0[i*4+3]=1e8;
   f0[i*4]=windX;f0[i*4+2]=windZ;

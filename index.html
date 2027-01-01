@@ -73,7 +73,8 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
   let zc=(f32(j)+.5)*DX;let x=(f32(i)+.5)*DX-LXK*500.;let y=(f32(k)+.5)*DX-LZK*500.;
   var th=E[j*8];var qv=E[j*8+1];
   let low=exp(-zc/2000.);
-  // Однородная исходная среда: случайные возмущения не запускают соседние ячейки.
+  // Без случайных термических и влажностных возмущений по всей сетке:
+  // они создавали независимые вторичные очаги конвекции.
   let tt=pp[0].z;let amp=pp[0].w;let R=pp[1].z;
   var bsum=0.;var cmax=0.;
   for(var m:i32=0;m<8;m=m+1){if(m>=i32(pp[2].z)){break;}
@@ -246,7 +247,7 @@ fn slicecol(fc:vec2<f32>)->vec4<f32>{
     s=mix(s,vec3<f32>(.94,.96,.98),clamp((samp(oS+2*N,q)+samp(oS+3*N,q))/7e-4,0.,1.));
     s=mix(s,vec3<f32>(.24,.37,.63),clamp(samp(oS+4*N,q)/1.5e-3,0.,1.)*.75);
     s=mix(s,vec3<f32>(.97,.97,1.),clamp(samp(oS+5*N,q)/1.5e-3,0.,1.)*.8);
-    col=mix(s,vec3<f32>(.78,.84,.91),clamp(samp(oS+6*N,q)/1.5e-3,0.,1.)*.9);
+    col=mix(s,vec3<f32>(.55,.9,.62),clamp(samp(oS+6*N,q)/1.5e-3,0.,1.)*.9);
   }else if(fld<1.5){col=dv(clamp((samp(oS,q)-thB)/8.,-1.,1.));}
   else if(fld<2.5){col=dv(clamp(samp(oV+N,q)/20.,-1.,1.));}
   else{let T=samp(oS,q)*pi;let rh=clamp(samp(oS+N,q)/qsat(T,fy*LYK*1000.),0.,1.);col=vec3<f32>(.8-.65*rh,.59+.08*rh,.35+.43*rh);}
@@ -299,7 +300,7 @@ fn slicecol(fc:vec2<f32>)->vec4<f32>{
       var rc=lt*.8+fl*.8;rc=mix(rc,hor*.7,.25);
       let ar=1.-exp(-d.y*dt*1.7);acc=acc+tr*ar*rc;tr=tr*(1.-ar);
       let sc=lt*1.5+fl;let as_=1.-exp(-d.z*dt*1.2);acc=acc+tr*as_*sc;tr=tr*(1.-as_);
-      let gc=(lt*1.2+fl)*vec3<f32>(.92,.96,1.);let ag=1.-exp(-d.w*dt*3.);acc=acc+tr*ag*gc;tr=tr*(1.-ag);
+      let gc=(lt*1.2+fl)*vec3<f32>(.8,1.,.85);let ag=1.-exp(-d.w*dt*3.);acc=acc+tr*ag*gc;tr=tr*(1.-ag);
     }
     t=t+dt;
   }
@@ -394,10 +395,8 @@ function run(p,names){for(const n of names){p.setPipeline(PL[n]);p.setBindGroup(
 function pressure(p){run(p,['div']);for(let i=0;i<15;i++)run(p,['jab','jba']);run(p,['proj'])}
 function stepSim(p){run(p,['buoy','adv','mc','micro']);pressure(p)}
 function startSim(){
-  // Жёстко оставляем один термический очаг: без линии и разброса вторичных триггеров.
-  P.n=1;P.spread=0;P.trig=0;
   buildSim();const s=sounding(NY,DXM);sndInfo=s;dev.queue.writeBuffer(EB,0,s.E);
-  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,P.n,P.spread*1000,0,0,0,0]));
+  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,1,P.spread*1000,0,0,0,0]));
   const e=dev.createCommandEncoder(),p=e.beginComputePass();run(p,['init']);for(let i=0;i<3;i++)pressure(p);p.end();dev.queue.submit([e.finish()]);
   simT=0;snowCov=wetCov=0;flashT=-9;flashes=0;running=true;playing=true;$('play').textContent='Пауза';$('setup').hidden=true;
   O.px=O.py=O.pz=0;resize();setMode(S.mode)}
@@ -425,7 +424,7 @@ g=group(su,'Ветер');slider(g,P,'u0','Ветер у земли (по x), м/
 check(g,P,'frame','Система отсчёта движется со штормом (гроза остаётся в центре)',D);
 g=group(su,'Что запускает облака');
 const tc=document.createElement('div');tc.className='chips';['Тёплые пузыри','Холодные линии','Нагрев пятен земли','Нагрев всей земли'].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i==P.trig?' on':'');b.textContent=n;b.onclick=()=>{P.trig=i;[...tc.children].forEach((x,j)=>x.classList.toggle('on',j==i))};tc.appendChild(b)});g.appendChild(tc);
-slider(g,P,'amp','Сила: перегрев (пузырь) или холод (подушка), K',1,10,.5);slider(g,P,'rad','Размер очага, км',1,6,.5);slider(g,P,'n','Сколько очагов конвекции (линий для холодных)',1,8,1);slider(g,P,'spread','Разброс очагов по области, км',1,9,.5);slider(g,P,'flux','Нагрев земли, Вт/м²',0,600,10);
+slider(g,P,'amp','Сила: перегрев (пузырь) или холод (подушка), K',1,10,.5);slider(g,P,'rad','Размер очага, км',1,6,.5);slider(g,P,'n','Количество очагов конвекции (зафиксировано: 1)',1,1,1);slider(g,P,'spread','Разброс очагов по области, км',1,9,.5);slider(g,P,'flux','Нагрев земли, Вт/м²',0,600,10);
 g.insertAdjacentHTML('beforeend','<small>Модель не знает, что должно получиться. Она только считает воздух. Облака, ливни, снег, крупа или град появятся сами, если условия это позволят.</small>');
 g=group(su,'Сетка расчёта');const gc=document.createElement('div');gc.className='chips';['Стандарт (шаг 300 м)','Подробная (шаг 200 м, тяжелее)'].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i==P.grid?' on':'');b.textContent=n;b.onclick=()=>{P.grid=i;[...gc.children].forEach((x,j)=>x.classList.toggle('on',j==i))};gc.appendChild(b)});g.appendChild(gc);
 

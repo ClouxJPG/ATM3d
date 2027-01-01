@@ -36,15 +36,8 @@ small{opacity:.65;display:block;margin:6px 0;font-size:12px} input[type=number]{
 
 #setup{position:fixed;inset:0;z-index:6;background:#0a0e14;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
 #setup h1{font-size:20px;margin:0 0 4px} #setup .in{max-width:560px;margin:0 auto}
-#soundingPanel{margin:10px 0 12px;border:1px solid var(--ln);border-radius:12px;padding:0 10px 8px;background:linear-gradient(145deg,#101a25,#0b1119);overflow:hidden}
-#sndToggle{width:100%;min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;background:none;border:0;color:var(--tx);font:600 13px system-ui;cursor:pointer;text-align:left}
-#sndToggleState{font-size:11px;font-weight:500;color:#9eb5ca;border:1px solid #30475b;border-radius:20px;padding:4px 10px}
-#sndContent{display:block;overflow:hidden}
-#soundingPanel.collapsed{padding-bottom:0}
-#soundingPanel.collapsed #sndContent{display:none}
-#snd{width:100%;height:210px;border-radius:8px;border:1px solid var(--ln);margin:2px 0 4px;display:block}
-#sndTxt{font-size:13px;margin:4px 0 5px}
-#go{width:100%;padding:14px;font-size:16px;font-weight:700;background:var(--ac);color:#1a1209;border:0;border-radius:12px;margin-top:14px;cursor:pointer}
+#snd{width:100%;height:210px;border-radius:10px;border:1px solid var(--ln);margin:8px 0 4px;display:block}
+#sndTxt{font-size:13px;margin-bottom:12px} #go{width:100%;padding:14px;font-size:16px;font-weight:700;background:var(--ac);color:#1a1209;border:0;border-radius:12px;margin-top:14px;cursor:pointer}
 #go:disabled{opacity:.5}
 </style>
 </head>
@@ -57,7 +50,7 @@ small{opacity:.65;display:block;margin:6px 0;font-size:12px} input[type=number]{
 <div id="tools" class="glass chips" hidden></div>
 <div id="bar" class="glass"><div id="brief">…</div><div id="prog"><i></i></div><div class="chips"><button class="b" id="play">Пауза</button><span class="chips" id="spd"></span></div></div>
 <div id="setup"><div class="in"><h1>Условия атмосферы</h1><small>Сначала настройте воздух, потом запустите. Дальше модель считает сама: восходящие и нисходящие потоки, конденсацию, лёд, дождь, снег, крупу и град.</small>
-<section id="soundingPanel"><button type="button" id="sndToggle" aria-expanded="true"><span>Саундинг атмосферы</span><span id="sndToggleState">Свернуть</span></button><div id="sndContent"><canvas id="snd" width="560" height="210"></canvas><div id="sndTxt"></div></div></section><div id="setupBody"></div><button id="go" disabled>Загрузка WebGPU…</button></div></div>
+<canvas id="snd" width="560" height="210"></canvas><div id="sndTxt"></div><div id="setupBody"></div><button id="go" disabled>Загрузка WebGPU…</button></div></div>
 <script>
 const WSIM_HEAD=`@group(0) @binding(0) var<uniform> pp:array<vec4<f32>,4>;
 @group(0) @binding(1) var<storage,read_write> M:array<f32>;
@@ -73,51 +66,24 @@ fn vtn(q:f32)->f32{return 1.+.5*sqrt(min(q/2e-3,1.));}
 fn vtg(q:f32)->f32{return 3.+12.*sqrt(min(q/4e-3,1.));}
 fn hh(i:i32,j:i32,k:i32,s:f32)->f32{var a=u32(i)*374761393u+u32(j)*668265263u+u32(k)*2147483629u+u32(s*7.)*2246822519u;a=(a^(a>>13u))*1274126177u;a=a^(a>>16u);return f32(a&65535u)/65535.;}
 fn cell(g:vec3<u32>)->i32{return i32(g.x);}
-fn pt(m:i32)->vec2<f32>{
-  let count=clamp(i32(round(pp[2].z)),1,8);
-  let spread=max(pp[2].w,500.);
-  if(pp[0].z>.5&&pp[0].z<1.5){
-    let x=(f32(m)-.5*f32(count-1))*spread*1.35;
-    return vec2<f32>(x,0.);
-  }
-  if(count==1){return vec2<f32>(0.);}
-  let a=6.2831853*f32(m)/f32(count)-1.5707963;
-  return vec2<f32>(cos(a)*spread,sin(a)*spread);
-}
-
+fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m,1,0,pp[1].x)-.5)*2.*pp[2].w,(hh(m,2,0,pp[1].x)-.5)*2.*pp[2].w);}
 @compute @workgroup_size(64) fn k_init(@builtin(global_invocation_id) g:vec3<u32>){
   let n=cell(g);if(n>=N){return;}
   let i=n%NX;let j=(n/NX)%NY;let k=n/(NX*NY);
   let zc=(f32(j)+.5)*DX;let x=(f32(i)+.5)*DX-LXK*500.;let y=(f32(k)+.5)*DX-LZK*500.;
   var th=E[j*8];var qv=E[j*8+1];
   let low=exp(-zc/2000.);
-  th=th+(hh(i,j,k,pp[1].x)-.5)*.3*low;qv=qv*(1.+(hh(i,j,k,pp[1].x+3.)-.5)*.04*low);
+  // Однородная исходная среда: случайные возмущения не запускают соседние ячейки.
   let tt=pp[0].z;let amp=pp[0].w;let R=pp[1].z;
   var bsum=0.;var cmax=0.;
-  let count=clamp(i32(round(pp[2].z)),1,8);
-  for(var m:i32=0;m<8;m=m+1){
-    if(m>=count){break;}
+  for(var m:i32=0;m<8;m=m+1){if(m>=i32(pp[2].z)){break;}
     let o=pt(m);let dx=x-o.x;let dy=y-o.y;
-    if(tt<.5){
-      // Тёплый термик начинается у поверхности и плавно сужается вверх.
-      // Это стартовое возмущение поля, а не готовая нарисованная грозовая башня.
-      let radius=R*(.72+.28*clamp(zc/1800.,0.,1.));
-      let horizontal=(dx*dx+dy*dy)/(radius*radius);
-      let vertical=max(zc-850.,0.)/1450.;
-      let taper=exp(-vertical*vertical*.72);
-      let base=1.-smoothstep(0.,260.,zc);
-      let column=exp(-horizontal)*taper*(.72+.28*base);
-      bsum=bsum+column;
-    }else if(tt<1.5){
-      let across=1.-smoothstep(R*.72,R*1.25,abs(dx));
-      let depth=1.-smoothstep(1800.,3100.,zc);
-      cmax=max(cmax,across*depth);
-    }
-  }
-  th=th+amp*1.65*min(bsum,1.35)-amp*cmax;qv=qv*(1.+.035*min(bsum,1.5))*(1.-.3*cmax);
+    if(tt<.5){let r2=(dx*dx+dy*dy)/(R*R)+(zc-1200.)*(zc-1200.)/(R*R*.36);bsum=bsum+exp(-r2);}
+    else if(tt<1.5){cmax=max(cmax,(1.-smoothstep(R-1500.,R,abs(dx)))*(1.-smoothstep(1800.,2600.,zc)));}}
+  th=th+amp*min(bsum,1.5)-amp*cmax;qv=qv*(1.+.05*min(bsum,1.5))*(1.-.3*cmax);
   M[oS+n]=th;M[oS+N+n]=qv;
   for(var f:i32=2;f<7;f=f+1){M[oS+f*N+n]=0.;}
-  M[oV+n]=E[j*8+5];M[oV+N+n]=select(0.,.55*min(bsum,1.2),tt<.5&&zc<pp[3].x);M[oV+2*N+n]=E[j*8+6];M[oP+n]=0.;M[oP2+n]=0.;}
+  M[oV+n]=E[j*8+5];M[oV+N+n]=0.;M[oV+2*N+n]=E[j*8+6];M[oP+n]=0.;M[oP2+n]=0.;}
 @compute @workgroup_size(64) fn k_buoy(@builtin(global_invocation_id) g:vec3<u32>){
   let n=cell(g);if(n>=N){return;}
   let i=n%NX;let j=(n/NX)%NY;let k=n/(NX*NY);let dt=pp[0].x;
@@ -130,7 +96,7 @@ fn pt(m:i32)->vec2<f32>{
   var thn=th-sp*dt*(th-thB);
   if(j==0&&pp[1].y>0.){
     let x=(f32(i)+.5)*DX-LXK*500.;let y=(f32(k)+.5)*DX-LZK*500.;var f=1.;
-    if(pp[0].z>1.5&&pp[0].z<2.5){f=0.;for(var m:i32=0;m<8;m=m+1){if(m>=clamp(i32(round(pp[2].z)),1,8)){break;}let o=pt(m);let dx=x-o.x;let dy=y-o.y;f=max(f,exp(-(dx*dx+dy*dy)/(pp[1].z*pp[1].z)));}}
+    if(pp[0].z>1.5&&pp[0].z<2.5){f=0.;for(var m:i32=0;m<8;m=m+1){if(m>=i32(pp[2].z)){break;}let o=pt(m);let dx=x-o.x;let dy=y-o.y;f=max(f,exp(-(dx*dx+dy*dy)/(pp[1].z*pp[1].z)));}}
     thn=thn+f*pp[1].y*dt/(E[2]*CP*DX)/E[3];}
   M[oS+n]=thn;}
 @compute @workgroup_size(64) fn k_adv(@builtin(global_invocation_id) g:vec3<u32>){
@@ -171,7 +137,7 @@ fn pt(m:i32)->vec2<f32>{
   T=th*pi;
   var qsl=qsf(esl(T),pb);var gl=LV*LV*qsl/(CP*RV*T*T);var dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
   T=th*pi;
-  if(T>268.&&M[oV+N+n]>.55){let a=max(0.,qc-6e-4)*.00035*dt;let ac=dt*.65*qc*pow(qr+1e-9,.875);let c=min(qc,a+ac);qc=qc-c;qr=qr+c;}
+  if(T>268.){let a=max(0.,qc-6e-4)*.0015*dt;let ac=dt*2.2*qc*pow(qr+1e-9,.875);let c=min(qc,a+ac);qc=qc-c;qr=qr+c;}
   let ai=min(qi,max(0.,qi-2e-4)*.001*dt);qi=qi-ai;qn=qn+ai;
   if(T<273.15){
     let c1=min(qc,dt*1.5*qc*pow(qn+1e-9,.875));qc=qc-c1;qg=qg+c1;th=th+kf*c1;
@@ -259,28 +225,13 @@ fn dens(p:vec3<f32>,lite:bool)->vec4<f32>{
   let qr=samp(oS+4*N,q);let qn=samp(oS+5*N,q);let qg=samp(oS+6*N,q);
   if(qc<1e-5&&qr+qn+qg<2e-5){return vec4<f32>(0.);}
   let ice=smoothstep(5.5,8.5,p.y);
-  let baseJ=clamp(R[10].z/DXK-1.,0.,f32(NY-1)-.001);
-  let baseW=samp(oV+N,vec3<f32>(q.x,baseJ,q.z));
-  // Облачная маска привязана к восходящему потоку у LCL:
-  // она отсекает отдельные карманы конденсата, не связанные с главным очагом.
-  let cloudFoot=smoothstep(.12,.52,baseW);
+  let c=smoothstep(.01,.10,qc/1.2e-3);
   var e=.5;var cau=0.;
   let nq=vec3<f32>(p.x*(1.-.6*ice),p.y,p.z*(1.-.6*ice))*2.4;
-  if(!lite){
-    e=.62*fbm(nq*.78)+.38*nz3(nq*1.15);
-    cau=.07*(nz3(nq*1.35)-.5)*(1.-ice);
-  }
-  // Неровный порог конденсата убирает прямоугольные границы ячеек сетки.
-  let moisture=qc/1.2e-3;
-  let edge=(e-.5)*.19*R[9].x;
-  let c=smoothstep(.055+edge,.205+edge,moisture);
-  let dc=clamp((c+cau-(1.-c)*.22*e*R[9].x)*1.7,0.,1.)
-    *mix(1.,.72,ice)*cloudFoot*step(R[10].z,p.y);
+  if(!lite){e=fbm(nq);cau=.12*(nz3(nq*2.1)-.5)*step(.3,c)*(1.-ice);}
+  let dc=clamp((c+cau-(1.-c)*.6*e*R[9].x)*1.8,0.,1.)*mix(1.,.6,ice);
   let nr=(.55+.8*nz3(vec3<f32>(p.x*2.2,p.y*.8,p.z*2.2)))*(1.-.6*dc);
-  return vec4<f32>(dc,
-    smoothstep(.02,.35,qr/3e-3)*nr*cloudFoot,
-    smoothstep(.02,.35,qn/2e-3)*nr*cloudFoot,
-    smoothstep(.02,.35,qg/3e-3)*nr*cloudFoot);}
+  return vec4<f32>(dc,smoothstep(.02,.35,qr/3e-3)*nr,smoothstep(.02,.35,qn/2e-3)*nr,smoothstep(.02,.35,qg/3e-3)*nr);}
 fn qsat(T:f32,z:f32)->f32{let tc=T-273.15;let es=6.112*exp(17.67*tc/(tc+243.5));let p=1000.*exp(-z/8000.);return .622*es/(p-es);}
 fn dv(v:f32)->vec3<f32>{if(v<0.){return vec3<f32>(1.+v*.84,1.+v*.65,1.+v*.14);}return vec3<f32>(1.-v*.06,1.-v*.65,1.-v*.84);}
 fn slicecol(fc:vec2<f32>)->vec4<f32>{
@@ -295,7 +246,7 @@ fn slicecol(fc:vec2<f32>)->vec4<f32>{
     s=mix(s,vec3<f32>(.94,.96,.98),clamp((samp(oS+2*N,q)+samp(oS+3*N,q))/7e-4,0.,1.));
     s=mix(s,vec3<f32>(.24,.37,.63),clamp(samp(oS+4*N,q)/1.5e-3,0.,1.)*.75);
     s=mix(s,vec3<f32>(.97,.97,1.),clamp(samp(oS+5*N,q)/1.5e-3,0.,1.)*.8);
-    col=mix(s,vec3<f32>(.72,.79,.88),clamp(samp(oS+6*N,q)/1.5e-3,0.,1.)*.75);
+    col=mix(s,vec3<f32>(.78,.84,.91),clamp(samp(oS+6*N,q)/1.5e-3,0.,1.)*.9);
   }else if(fld<1.5){col=dv(clamp((samp(oS,q)-thB)/8.,-1.,1.));}
   else if(fld<2.5){col=dv(clamp(samp(oV+N,q)/20.,-1.,1.));}
   else{let T=samp(oS,q)*pi;let rh=clamp(samp(oS+N,q)/qsat(T,fy*LYK*1000.),0.,1.);col=vec3<f32>(.8-.65*rh,.59+.08*rh,.35+.43*rh);}
@@ -348,7 +299,7 @@ fn slicecol(fc:vec2<f32>)->vec4<f32>{
       var rc=lt*.8+fl*.8;rc=mix(rc,hor*.7,.25);
       let ar=1.-exp(-d.y*dt*1.7);acc=acc+tr*ar*rc;tr=tr*(1.-ar);
       let sc=lt*1.5+fl;let as_=1.-exp(-d.z*dt*1.2);acc=acc+tr*as_*sc;tr=tr*(1.-as_);
-      let gc=(lt*1.2+fl)*vec3<f32>(.88,.93,1.);let ag=1.-exp(-d.w*dt*3.);acc=acc+tr*ag*gc;tr=tr*(1.-ag);
+      let gc=(lt*1.2+fl)*vec3<f32>(.92,.96,1.);let ag=1.-exp(-d.w*dt*3.);acc=acc+tr*ag*gc;tr=tr*(1.-ag);
     }
     t=t+dt;
   }
@@ -421,14 +372,13 @@ function drawSnd(){const c=$('snd'),g=c.getContext('2d'),W=c.width,H=c.height;g.
   g.strokeStyle='#4a7fb5';g.setLineDash([4,3]);g.beginPath();g.moveTo(X(273.15),0);g.lineTo(X(273.15),H);g.stroke();g.setLineDash([]);g.fillText('0 °C',X(273.15)+3,12);
   const line=(arr,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();arr.forEach((T,i)=>{const x=X(T),y=Y(s.zf[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
   line(s.Tf,'#ff6b5e',2);line(s.qf.map((q,i)=>{const e=q*s.pf[i]/(.622+q),l=Math.log(e/6.112);return 273.15+243.5*l/(17.67-l)}),'#5fa8ff',2);
-  if(s.lcl!==null){g.strokeStyle='#f2c879';g.setLineDash([3,4]);g.beginPath();g.moveTo(0,Y(s.lcl));g.lineTo(W,Y(s.lcl));g.stroke();g.setLineDash([]);g.fillStyle='#f2c879';g.fillText('LCL '+(s.lcl/1000).toFixed(1)+' км',W-82,Y(s.lcl)-5);}
   g.setLineDash([5,3]);line([s.Tf[0],...s.pr],'#e8edf2',1.5);g.setLineDash([]);
   $('sndTxt').innerHTML=`CAPE ≈ <b>${s.cape.toFixed(0)}</b> Дж/кг · конденсация ≈ <b>${s.lcl?(s.lcl/1000).toFixed(1)+' км':'нет'}</b> · 0 °C на <b>${s.frz?(s.frz/1000).toFixed(1)+' км':'нет'}</b> · −20 °C на <b>${s.m20?(s.m20/1000).toFixed(1)+' км':'нет'}</b>`}
 
 // ---------- WebGPU ----------
 function buildSim(){
   [NX,NY,NZ,DXM]=GRIDS[P.grid];N=NX*NY*NZ;DXK=DXM/1000;LX=NX*DXK;LY=NY*DXK;LZ=NZ*DXK;wg=Math.ceil(N/64);
-  if(M)M.destroy();if(EB)EB.destroy();M=dev.createBuffer({size:30*N*4,usage:GPUBufferUsage.STORAGE});
+  if(M)M.destroy();M=dev.createBuffer({size:30*N*4,usage:GPUBufferUsage.STORAGE});
   EB=dev.createBuffer({size:NY*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   const pre=`const NX:i32=${NX};const NY:i32=${NY};const NZ:i32=${NZ};const N:i32=${N};const DX:f32=${F(DXM)};const DXK:f32=${F(DXK)};const LXK:f32=${F(LX)};const LYK:f32=${F(LY)};const LZK:f32=${F(LZ)};const oV:i32=0;const oV2:i32=${3*N};const oS:i32=${6*N};const oS1:i32=${13*N};const oS2:i32=${20*N};const oP:i32=${27*N};const oP2:i32=${28*N};const oD:i32=${29*N};\n`;
   const cm=dev.createShaderModule({code:pre+WSIM_HEAD+WCOMMON+WSIM}),rm=dev.createShaderModule({code:pre+WREND_HEAD+WCOMMON+WREND});
@@ -443,30 +393,11 @@ function buildSim(){
 function run(p,names){for(const n of names){p.setPipeline(PL[n]);p.setBindGroup(0,bg);p.dispatchWorkgroups(n==='probe'?1:wg)}}
 function pressure(p){run(p,['div']);for(let i=0;i<15;i++)run(p,['jab','jba']);run(p,['proj'])}
 function stepSim(p){run(p,['buoy','adv','mc','micro']);pressure(p)}
-function stopSimulation(){
-  running=false;
-  playing=false;
-  acc=0;
-  simT=0;
-  snowCov=0;
-  wetCov=0;
-  flashT=-9;
-  flashes=0;
-  nextFlash=3;
-  st={mw:0,top:0,cw:0,qg:0,dn:0,T:P.t,ux:0,uz:0,qr:0,qn:0,qgp:0};
-  fl={x:0,y:3,z:6,cg:1,pow:1,pts:[],dist:5};
-  if(g2)g2.clearRect(0,0,fx.width,fx.height);
-  const play=$('play');
-  if(play)play.textContent='Продолжить';
-}
 function startSim(){
-  stopSimulation();
-  P.n=cl(Math.round(P.n),1,8);
-  P.spread=cl(P.spread,1,9);
-  if(inputs.n){inputs.n.i.value=P.n;inputs.n.show()}
-  if(inputs.spread){inputs.spread.i.value=P.spread;inputs.spread.show()}
+  // Жёстко оставляем один термический очаг: без линии и разброса вторичных триггеров.
+  P.n=1;P.spread=0;P.trig=0;
   buildSim();const s=sounding(NY,DXM);sndInfo=s;dev.queue.writeBuffer(EB,0,s.E);
-  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,P.n,P.spread*1000,(s.lcl??1500),0,0,0]));
+  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,P.n,P.spread*1000,0,0,0,0]));
   const e=dev.createCommandEncoder(),p=e.beginComputePass();run(p,['init']);for(let i=0;i<3;i++)pressure(p);p.end();dev.queue.submit([e.finish()]);
   simT=0;snowCov=wetCov=0;flashT=-9;flashes=0;running=true;playing=true;$('play').textContent='Пауза';$('setup').hidden=true;
   O.px=O.py=O.pz=0;resize();setMode(S.mode)}
@@ -487,12 +418,6 @@ function check(parent,obj,key,label,onch){const r=document.createElement('label'
   r.innerHTML=`<input type="checkbox" ${obj[key]?'checked':''}><span>${label}</span>`;r.querySelector('input').dataset.k=key;r.querySelector('input').onchange=e=>{obj[key]=e.target.checked?1:0;onch&&onch()};parent.appendChild(r)}
 function group(par,title){const d=document.createElement('details');d.open=true;d.innerHTML=`<summary>${title}</summary>`;par.appendChild(d);return d}
 const su=$('setupBody'),D=()=>drawSnd();
-const sndPanel=$('soundingPanel'),sndToggle=$('sndToggle'),sndState=$('sndToggleState');
-sndToggle.onclick=()=>{
-  const collapsed=sndPanel.classList.toggle('collapsed');
-  sndToggle.setAttribute('aria-expanded',String(!collapsed));
-  sndState.textContent=collapsed?'Развернуть':'Свернуть';
-};
 let g=group(su,'Поверхность');slider(g,P,'t','Температура у земли, °C',-30,42,1,D);slider(g,P,'dd','Дефицит точки росы (T − Td), °C',0,25,1,D);
 g=group(su,'Профиль атмосферы');slider(g,P,'g1','Падение температуры 0–3 км, °C/км',0,10,.1,D);slider(g,P,'g2','Падение температуры выше 3 км, °C/км',3,9.5,.1,D);
 slider(g,P,'ztr','Высота тропопаузы, км',6,12,.5,D);slider(g,P,'hq','Толщина влажного слоя, км',1,6,.5,D);
@@ -500,15 +425,15 @@ g=group(su,'Ветер');slider(g,P,'u0','Ветер у земли (по x), м/
 check(g,P,'frame','Система отсчёта движется со штормом (гроза остаётся в центре)',D);
 g=group(su,'Что запускает облака');
 const tc=document.createElement('div');tc.className='chips';['Тёплые пузыри','Холодные линии','Нагрев пятен земли','Нагрев всей земли'].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i==P.trig?' on':'');b.textContent=n;b.onclick=()=>{P.trig=i;[...tc.children].forEach((x,j)=>x.classList.toggle('on',j==i))};tc.appendChild(b)});g.appendChild(tc);
-slider(g,P,'amp','Сила: перегрев (пузырь) или холод (подушка), K',1,10,.5);slider(g,P,'rad','Размер очага, км',1,6,.5);slider(g,P,'n','Количество очагов конвекции',1,8,1,null,x=>Math.round(x)+' '+(x===1?'очаг':'очага'));slider(g,P,'spread','Радиус размещения очагов, км',1,9,.5);slider(g,P,'flux','Нагрев земли, Вт/м²',0,600,10);
-g.insertAdjacentHTML('beforeend','<small>Количество задаёт число стартовых очагов. При одном очаге все остальные точки отключены; при нескольких они размещаются упорядоченно, а не случайно. Это начальные условия: дальнейшее развитие рассчитывает модель.</small>');
+slider(g,P,'amp','Сила: перегрев (пузырь) или холод (подушка), K',1,10,.5);slider(g,P,'rad','Размер очага, км',1,6,.5);slider(g,P,'n','Сколько очагов конвекции (линий для холодных)',1,8,1);slider(g,P,'spread','Разброс очагов по области, км',1,9,.5);slider(g,P,'flux','Нагрев земли, Вт/м²',0,600,10);
+g.insertAdjacentHTML('beforeend','<small>Модель не знает, что должно получиться. Она только считает воздух. Облака, ливни, снег, крупа или град появятся сами, если условия это позволят.</small>');
 g=group(su,'Сетка расчёта');const gc=document.createElement('div');gc.className='chips';['Стандарт (шаг 300 м)','Подробная (шаг 200 м, тяжелее)'].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i==P.grid?' on':'');b.textContent=n;b.onclick=()=>{P.grid=i;[...gc.children].forEach((x,j)=>x.classList.toggle('on',j==i))};gc.appendChild(b)});g.appendChild(gc);
 
 const PRESETS=[
- ['Моноячейка',{t:30,dd:7,g1:6.5,g2:7,ztr:11,hq:2.5,u0:0,u6:4,v6:0,frame:1,trig:0,amp:3,rad:3,flux:0,n:1,spread:5},'Один центральный тёплый пузырь и одна главная восходящая колонна. Слабый сдвиг ветра: восходящий поток и зона осадков остаются близко друг к другу. Ожидаемая структура — одиночная башня облака, расширение наверху, затем осадки и холодный след. Это начальная конфигурация, а не заранее нарисованная ячейка.'],
- ['Мультиячейка',{t:30,dd:7,g1:6.7,g2:7,ztr:11,hq:2.8,u0:-3,u6:13,v6:0,frame:1,trig:0,amp:2.5,rad:2.5,flux:0,n:4,spread:6},'Четыре раздельных стартовых пузыря по окружности и умеренный сдвиг. Модель должна развивать несколько восходящих колонн; их объединение и повторное зарождение зависят от рассчитанного холодного пула. Полный жизненный цикл мультиячейки здесь не задан искусственно.'],
- ['Суперъячейка',{t:32,dd:6,g1:7.2,g2:7.4,ztr:12,hq:3,u0:0,u6:24,v6:14,frame:1,trig:0,amp:4,rad:3.5,flux:0,n:1,spread:5},'Один стартовый пузырь, сильный сдвиг скорости и поворот ветра с высотой. Целевая структура — наклонённая восходящая колонна с вынесенной относительно неё областью осадков. В этой упрощённой модели мезоциклон не параметризован полностью, поэтому реалистичное вращение не гарантируется.'],
- ['Линия шквалов',{t:30,dd:7,g1:6.8,g2:7.2,ztr:11.5,hq:3,u0:-4,u6:16,v6:0,frame:1,trig:1,amp:8,rad:3,flux:0,n:5,spread:2.5},'Пять стартовых точек вдоль одной линии холодного фронта. Это задаёт протяжённую зону подъёма; непрерывная линия шквалов и вал холодного воздуха должны возникать из расчёта, а не рисоваться готовой полосой.'],
+ ['Моноячейка',{t:30,dd:7,g1:6.5,g2:7,ztr:11,hq:2.5,u0:0,u6:4,v6:0,frame:1,trig:0,amp:3,rad:3,flux:0,n:1,spread:5},'Слабый сдвиг ветра (меньше 10 м/с до 6 км), один очаг. Одна восходящая колонна; дождь падает сквозь неё и сам её гасит. Жизнь ячейки 30–60 минут: рост, ливень, распад. После неё остаётся холодная подушка.'],
+ ['Мультиячейка',{t:30,dd:7,g1:6.7,g2:7,ztr:11,hq:2.8,u0:-3,u6:13,v6:0,frame:1,trig:0,amp:2.5,rad:2.5,flux:0,n:4,spread:6},'Умеренный сдвиг (10–20 м/с), несколько очагов. Холодная подушка от старых ячеек поднимает тёплый воздух и рождает новые ячейки на фланге: они сменяют друг друга.'],
+ ['Суперъячейка',{t:32,dd:6,g1:7.2,g2:7.4,ztr:12,hq:3,u0:0,u6:24,v6:14,frame:1,trig:0,amp:4,rad:3.5,flux:0,n:1,spread:5},'Сильный сдвиг с поворотом ветра (больше 25 м/с), большой запас энергии. Подъём и осадки разнесены, ячейка живёт долго, возможен крупный град. Вращение на шаге 300 м может получиться слабым.'],
+ ['Линия шквалов',{t:30,dd:7,g1:6.8,g2:7.2,ztr:11.5,hq:3,u0:-4,u6:16,v6:0,frame:1,trig:1,amp:8,rad:3,flux:0,n:1,spread:5},'Холодная подушка в виде линии. Тёплый воздух поднимается над её краем, на верхних уровнях растекается наковальня. Вал и порывы ветра должны получиться сами.'],
  ['Град',{t:24,dd:9,g1:7.5,g2:7.6,ztr:12,hq:2.5,u0:0,u6:20,v6:8,frame:1,trig:0,amp:4,rad:3,flux:0,n:1,spread:5},'Много энергии, низкий уровень 0 °C (около 3,5 км), сильный сдвиг. Крупа растёт в сильном потоке и падает как град, если долетит до земли.'],
  ['Тропический ливень',{t:32,dd:3,g1:6,g2:6.5,ztr:12,hq:4.5,u0:-2,u6:4,v6:0,frame:1,trig:2,amp:3,rad:3,flux:350,n:3,spread:6},'Тёплый, очень влажный воздух, слабый ветер. Несколько очагов от нагрева земли, тёплый дождь, льда почти нет.'],
  ['Снежный заряд',{t:-6,dd:1,g1:6.8,g2:5,ztr:8,hq:2,u0:3,u6:12,v6:0,frame:1,trig:3,amp:3,rad:3,flux:120,n:1,spread:5},'Мороз, нагрев земли снизу (как над тёплой водой). Неглубокая конвекция, у земли снег.'],
@@ -521,7 +446,7 @@ const PRESETS=[
    [...tc.children].forEach((x,j)=>x.classList.toggle('on',j==P.trig));pd.textContent=d;
    [...row.children].forEach(x=>x.classList.toggle('on',x===b));drawSnd()};row.appendChild(b)});
  su.insertBefore(pd,su.firstChild);su.insertBefore(row,su.firstChild)}
-$('go').onclick=()=>{if(!ready){fail('WebGPU ещё не готов');return}seed=(Math.random()*9999)|0;try{startSim()}catch(e){fail('Не удалось запустить расчёт: '+(e?.message||e));console.error(e)}};
+$('go').onclick=()=>{if(!ready){fail('WebGPU ещё не готов');return}seed=(Math.random()*9999)|0;startSim()};
 function sect(title,open,fn){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title}</summary>`;fn(d);side.appendChild(d)}
 let qchips;
 function applyQ(i){const p=QP[i];S.qual=i;S.q=p[1];S.steps=p[2];S.nsh=p[3];S.oct=p[4];qEff=S.q;resize();['q','steps','nsh','oct'].forEach(k=>{const x=inputs[k];if(x){x.i.value=S[k];x.show()}});[...qchips.children].forEach((b,j)=>b.classList.toggle('on',j==i))}
@@ -535,7 +460,7 @@ sect('Данные модели',false,d=>{const gg=document.createElement('div'
   [['t','Время модели'],['w','Макс. восходящий поток'],['dn','Макс. нисходящий поток'],['top','Вершина облака'],['qg','Макс. крупа/град в воздухе'],['tmp','Температура у земли в центре'],['pre','Осадки у земли в центре'],['fl','Молний'],['res','Картинка'],['grid','Сетка'],['eff','Скорость расчёта']]
    .forEach(([k,l])=>gg.insertAdjacentHTML('beforeend',`<span>${l}</span><span id="d_${k}">–</span>`));d.appendChild(gg)});
 side.querySelector('#x').onclick=()=>side.hidden=true;$('cfg').onclick=()=>side.hidden=!side.hidden;
-$('cond').onclick=()=>{stopSimulation();$('setup').hidden=false;drawSnd()};
+$('cond').onclick=()=>{playing=false;$('setup').hidden=false;drawSnd()};
 const toggleUI=()=>document.body.classList.toggle('hide');$('eye').onclick=toggleUI;
 addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='h'||e.key=='H')toggleUI();if(e.key==' '){e.preventDefault();$('play').click()}});
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Пауза':'Продолжить'};
@@ -573,135 +498,86 @@ cv.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;
   if(S.mode=='orbit'){O.az-=dx*.006;O.el=cl(O.el+dy*.006,.02,1.45)}
   else{yaw-=dx*.004/S.focal*1.4;pitch=cl(pitch+dy*.004/S.focal*1.4,-.05,1.4)}
   ptr.set(e.pointerId,[e.clientX,e.clientY])};
-cv.addEventListener('wheel',e=>{e.preventDefault();if(S.mode=='orbit')O.d=cl(O.d*Math.exp(e.deltaY*.001),2,45);else S.focal=cl(S.focal*(e.deltaY<0?1.08:.93),.9,2.6)},{passive:false}
-);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(S.mode=='orbit')O.d=cl(O.d*Math.exp(e.deltaY*.001),2,45);else S.focal=cl(S.focal*(e.deltaY<0?1.08:.93),.9,2.6)},{passive:false});
+function resize(){let s=qEff*Math.min(devicePixelRatio,2);s=Math.min(s,4096/Math.max(innerWidth,innerHeight));
+  cv.width=Math.max(2,innerWidth*s|0);cv.height=Math.max(2,innerHeight*s|0);fx.width=innerWidth;fx.height=innerHeight}
+addEventListener('resize',resize);
 
-// ---------- запуск WebGPU и визуализация ----------
-function resize(){
-  const dpr=Math.min(Math.max(.35,(window.devicePixelRatio||1)*qEff),1.75);
-  const w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
-  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-  if(fx.width!==w||fx.height!==h){fx.width=w;fx.height=h}
-}
-function setUniforms(now){
-  applyCam();
-  const C=cam(),el=S.el,az=.72,ce=Math.cos(el);
-  const sun=[Math.cos(az)*ce,Math.sin(el),Math.sin(az)*ce];
-  const W=cv.width,H=cv.height,near=S.mode==='orbit'?.18:.02;
-  const a=new Float32Array(48);
-  a.set([cx,cy,cz,1],0);
-  a.set([C.f[0],C.f[1],C.f[2],0],4);
-  a.set([C.r[0],C.r[1],C.r[2],0],8);
-  a.set([C.u[0],C.u[1],C.u[2],0],12);
-  a.set([sun[0],sun[1],sun[2],el],16);
-  a.set([fl.x,fl.y,fl.z,fl.pow],20);
-  a.set([W,H,S.focal,simT],24);
-  a.set([S.steps,S.nsh,S.oct,S.mode==='section'?1:0],28);
-  a.set([S.expo,S.contr,S.sat,S.dmul],32);
-  a.set([S.detl,near,S.field,S.slice],36);
-  a.set([near,near,sndInfo?.lcl==null?1.5:sndInfo.lcl/1000,72],40);
-  a.set([0,0,W,H],44);
-  dev.queue.writeBuffer(RBUF,0,a);
-}
-function drawFrame(now){
-  if(!running||!rpipe||!ctx)return;
-  setUniforms(now);
-  const enc=dev.createCommandEncoder();
-  const pass=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),clearValue:{r:.015,g:.022,b:.035,a:1},loadOp:'clear',storeOp:'store'}]});
-  pass.setPipeline(rpipe);pass.setBindGroup(0,rbg);pass.draw(3);pass.end();
-  dev.queue.submit([enc.finish()]);
-  if(g2)g2.clearRect(0,0,fx.width,fx.height);
-}
-function updateStats(){
-  if(!running||reading||!dev||!RB)return;
-  reading=true;
-  try{
-    const enc=dev.createCommandEncoder();
-    enc.clearBuffer(ST,0,64);
-    const p=enc.beginComputePass();run(p,['stats','probe']);p.end();
-    enc.copyBufferToBuffer(ST,0,RB,0,64);
-    dev.queue.submit([enc.finish()]);
-    RB.mapAsync(GPUMapMode.READ).then(()=>{
-      const copy=RB.getMappedRange().slice(0);
-      onStats(copy);RB.unmap();reading=false;updateHud();
-    }).catch(e=>{reading=false;fail('Не удалось прочитать статистику GPU: '+(e?.message||e))});
-  }catch(e){reading=false;fail('Ошибка статистики: '+(e?.message||e))}
-}
-function updateHud(){
-  const p=precip(),time=Math.floor(simT),mm=Math.floor(time/60),ss=time%60;
-  $('brief').textContent='T+ '+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0')+
-    ' · CAPE '+Math.round(sndInfo?.cape||0)+' Дж/кг · LCL '+(sndInfo?.lcl==null?'—':(sndInfo.lcl/1000).toFixed(1)+' км')+
-    ' · восходящий поток '+st.mw.toFixed(1)+' м/с · '+p[0];
-  const bar=$('prog').firstElementChild;
-  if(bar)bar.style.width=Math.min(100,simT/1800*100)+'%';
-  const vals={
-    t:mm+':'+String(ss).padStart(2,'0'),
-    w:st.mw.toFixed(1)+' м/с',
-    dn:st.dn.toFixed(1)+' м/с',
-    top:(st.top/1000).toFixed(2)+' км',
-    qg:(st.qg*1000).toFixed(3)+' г/кг',
-    tmp:st.T.toFixed(1)+' °C',
-    pre:p[0]+(p[1]?' · '+p[1].toFixed(1)+' мм/ч':''),
-    fl:String(flashes),
-    res:QP[S.qual]?.[0]||'—',
-    grid:P.grid===0?'300 м':'200 м',
-    eff:effSp.toFixed(1)+' шаг/с'
-  };
-  for(const k in vals){const el=$('d_'+k);if(el)el.textContent=vals[k]}
-}
-function tick(now){
-  const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
-  if(running){
-    if(playing){
-      acc+=dt*S.sp;
-      let count=0;
-      while(acc>=DTS&&count<2){
-        try{
-          const enc=dev.createCommandEncoder(),p=enc.beginComputePass();
-          stepSim(p);p.end();dev.queue.submit([enc.finish()]);
-          acc-=DTS;simT+=DTS;count++;
-        }catch(e){playing=false;fail('Ошибка шага модели: '+(e?.message||e));console.error(e);break}
-      }
-    }
-    if(now-hudAt>850){hudAt=now;updateStats()}
-    drawFrame(now);
-  }
-  requestAnimationFrame(tick);
-}
-async function initGPU(){
-  if(!navigator.gpu)throw new Error('Этот браузер не предоставляет WebGPU. Откройте приложение в браузере с поддержкой WebGPU.');
-  const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
-  if(!adapter)throw new Error('Не удалось получить GPU-адаптер.');
-  dev=await adapter.requestDevice();
-  dev.lost.then(info=>{ready=false;running=false;fail('GPU-устройство потеряно: '+(info.message||info.reason||'неизвестная причина'))});
-  dev.addEventListener('uncapturederror',e=>fail('WebGPU: '+(e.error?.message||'ошибка GPU')));
-  ctx=cv.getContext('webgpu');
-  if(!ctx)throw new Error('Не удалось создать WebGPU-контекст.');
-  fmt=navigator.gpu.getPreferredCanvasFormat();
-  ctx.configure({device:dev,format:fmt,alphaMode:'opaque',usage:GPUTextureUsage.RENDER_ATTACHMENT});
+// ---------- молнии ----------
+function mul(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rn=mul(Date.now()&0xffff);
+function proj(Pt,c){const d=[Pt[0]-cx,Pt[1]-cy,Pt[2]-cz],dz=d[0]*c.f[0]+d[1]*c.f[1]+d[2]*c.f[2],fo=S.mode=='ground'?S.focal:1.2;if(dz<.05)return null;
+  return[innerWidth/2+(d[0]*c.r[0]+d[1]*c.r[1]+d[2]*c.r[2])/dz*fo*innerHeight,innerHeight/2-(d[0]*c.u[0]+d[1]*c.u[1]+d[2]*c.u[2])/dz*fo*innerHeight]}
+function bolt(a,b,depth,out,amp){if(depth==0){out.push([a,b]);return}
+  const m=[(a[0]+b[0])/2+(rn()-.5)*amp,(a[1]+b[1])/2+(rn()-.5)*amp*.3,(a[2]+b[2])/2+(rn()-.5)*amp];
+  bolt(a,m,depth-1,out,amp*.55);bolt(m,b,depth-1,out,amp*.55);
+  if(depth>2&&rn()<.28){const e=[m[0]+(rn()-.5)*amp*4,m[1]-rn()*amp*5,m[2]+(rn()-.5)*amp*4];bolt(m,e,depth-3,out,amp*.5)}}
+function newFlash(){fl.x=LX/2+(rn()-.5)*5;fl.z=LZ/2+(rn()-.5)*5;fl.cg=rn()<.55;fl.y=fl.cg?Math.min(st.top*.45,4):4+rn()*Math.max(1,st.top-5);fl.pts=[];
+  if(fl.cg)bolt([fl.x,fl.y,fl.z],[fl.x+(rn()-.5)*1.2,0,fl.z+(rn()-.5)*1.2],6,fl.pts,.9);
+  flashT=0;flashes++;fl.dist=Math.hypot(fl.x-cx,fl.y-cy,fl.z-cz);fl.pow=1/(1+fl.dist/8)}
+function flashI(t){let m=0;for(const q of[0,.09,.2])if(t>=q)m=Math.max(m,Math.exp(-(t-q)*(q?16:11))*(q?.7:1));return t<.8?m:0}
+function drawAxes(){g2.clearRect(0,0,fx.width,fx.height);if(S.mode!='section')return;
+  const W=innerWidth,H=innerHeight,pad=34,w0=W-2*pad,h0=Math.min(H-190,w0*LY/LX*2.2),y0=70+(H-190-h0)/2;
+  g2.strokeStyle='#34465a';g2.strokeRect(pad,y0,w0,h0);g2.fillStyle='#9fb0c2';g2.font='11px system-ui';g2.textBaseline='top';
+  for(let km=0;km<=LX;km+=5)g2.fillText(km+' км',pad+km/LX*w0-8,y0+h0+4);
+  g2.textBaseline='middle';for(let km=0;km<=LY;km+=2)g2.fillText(km+'',6,y0+h0-km/LY*h0);
+  g2.fillStyle='#e8edf2';g2.font='13px system-ui';g2.textBaseline='top';g2.fillText(FIELDS[S.field]+' · вертикальный срез · вертикаль растянута ×2.2',pad,y0-20)}
+
+// ---------- запуск ----------
+async function main(){
+  drawSnd();
+  if(!navigator.gpu){fail('Этот браузер не поддерживает WebGPU. На телефоне нужен свежий Chrome (Android 12+) или Safari на iOS 26+.');return}
+  const ad=await navigator.gpu.requestAdapter();if(!ad){fail('Не удалось получить видеокарту (WebGPU). Попробуйте другой браузер.');return}
+  dev=await ad.requestDevice();dev.addEventListener('uncapturederror',e=>fail('GPU: '+e.error.message));dev.lost.then(i=>fail('GPU потеряна: '+i.message));
+  ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   PB=dev.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-  RBUF=dev.createBuffer({size:48*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   ST=dev.createBuffer({size:64,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
   RB=dev.createBuffer({size:64,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
-  const tex=dev.createTexture({size:{width:256,height:256,depthOrArrayLayers:1},format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
-  const noise=new Uint8Array(256*256*4);let state=0x1234abcd;
-  for(let i=0;i<256*256;i++){
-    state=(Math.imul(state,1664525)+1013904223)>>>0;
-    const v=(state>>>24)&255,j=i*4;
-    noise[j]=v;noise[j+1]=(v*73+41)&255;noise[j+2]=(v*151+17)&255;noise[j+3]=255;
-  }
-  dev.queue.writeTexture({texture:tex},noise,{bytesPerRow:256*4,rowsPerImage:256},{width:256,height:256,depthOrArrayLayers:1});
-  nzView=tex.createView();
+  RBUF=dev.createBuffer({size:192,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  const nd=new Uint8Array(256*256*4);for(let i=0;i<65536;i++)nd[i*4]=Math.random()*255;
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++)nd[(y*256+x)*4+1]=nd[(((y+17)&255)*256+((x+37)&255))*4];
+  const nt=dev.createTexture({size:[256,256],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+  dev.queue.writeTexture({texture:nt},nd,{bytesPerRow:1024},[256,256]);nzView=nt.createView();
   nzSamp=dev.createSampler({addressModeU:'repeat',addressModeV:'repeat',magFilter:'linear',minFilter:'linear'});
-  resize();drawSnd();setMode('ground');
-  ready=true;$('go').disabled=false;$('go').textContent='Запустить симуляцию';
-  requestAnimationFrame(tick);
+  ready=true;$('go').disabled=false;$('go').textContent='Запустить симуляцию';resize();requestAnimationFrame(frame);
 }
-$('play').onclick=()=>{if(!running)return;playing=!playing;$('play').textContent=playing?'Пауза':'Продолжить'};
-$('cond').onclick=()=>{playing=false;$('setup').hidden=false;drawSnd()};
-addEventListener('resize',resize);
-drawSnd();
-initGPU().catch(e=>{ready=false;$('go').disabled=true;$('go').textContent='WebGPU недоступен';fail(e?.message||String(e));console.error(e)});
+const RU=new Float32Array(48);
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;clock+=dt;
+  if(!running){requestAnimationFrame(frame);return}
+  fN++;fT+=dt;if(fN>=40){const fps=fN/fT;
+    if(fps<20){if(maxSteps>1)maxSteps--;else if(S.autoq&&qEff>.3){qEff=Math.max(.3,qEff-.1);resize()}}
+    else if(fps>50){if(maxSteps<4)maxSteps++;else if(S.autoq&&qEff<S.q){qEff=Math.min(S.q,qEff+.05);resize()}}fN=0;fT=0}
+  let nst=0;if(playing){acc=Math.min(acc+dt*S.sp/DTS,6);nst=Math.min(Math.floor(acc),maxSteps);acc-=nst;if(acc>3)acc=3}
+  effS+=nst*DTS;effT+=dt;if(effT>1){effSp=effS/effT;effS=0;effT=0}
+  const enc=dev.createCommandEncoder(),pass=enc.beginComputePass();
+  for(let i=0;i<nst;i++)stepSim(pass);simT+=nst*DTS;
+  let rd=false;if(!reading&&(fr++%10==0)){dev.queue.writeBuffer(ST,0,new Uint32Array(16));run(pass,['stats','probe']);rd=true}
+  pass.end();if(rd)enc.copyBufferToBuffer(ST,0,RB,0,64);
+  applyCam();const C=cam(),gr=S.mode=='ground',sd=[-.7,S.el*1.3,.4],sl=Math.hypot(...sd);
+  const [ptype,prate]=precip();
+  if(playing){const T=st.T;if(ptype=='снег'||ptype=='крупа'||ptype=='град'){if(T<1.5)snowCov=Math.min(1,snowCov+dt*S.sp*prate*3e-5)}else if(T>2)snowCov=Math.max(0,snowCov-dt*S.sp*.004);
+    wetCov=ptype=='дождь'?Math.min(1,wetCov+dt*.5):Math.max(0,wetCov-dt*.02*S.sp/10)}
+  let fI=0;const sev=Math.min(1,Math.max(0,(st.mw-8)/12))*(st.top>6?1:0)*(st.qg>2e-4?1:.15);
+  if(playing&&flashT<0&&clock>nextFlash&&S.light>0&&rn()<dt*S.light*sev*.5){newFlash();nextFlash=clock+1.5+rn()*2.5}
+  if(flashT>=0){flashT+=dt;fI=flashI(flashT)*fl.pow*(fl.cg?1.2:1)*5;if(flashT>.8)flashT=-9}
+  RU.set([cx,cy,cz,0,...C.f,0,...C.r,0,...C.u,0,sd[0]/sl,sd[1]/sl,sd[2]/sl,S.el,fl.x,fl.y,fl.z,fI,cv.width,cv.height,gr?S.focal:1.2,clock,S.steps,S.nsh,S.oct,S.mode=='section'?1:0,
+    S.expo,S.contr,S.sat,S.dmul,S.detl,snowCov,S.field,S.slice,wetCov,cl(st.top/8,0,1)*.8,0,gr?45:60,0,0,innerWidth,innerHeight]);
+  dev.queue.writeBuffer(RBUF,0,RU);
+  const rp=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:{r:0,g:0,b:0,a:1}}]});
+  rp.setPipeline(rpipe);rp.setBindGroup(0,rbg);rp.draw(3);rp.end();dev.queue.submit([enc.finish()]);
+  if(rd){reading=true;RB.mapAsync(GPUMapMode.READ).then(()=>{const b=RB.getMappedRange().slice(0);RB.unmap();reading=false;onStats(b)}).catch(()=>{reading=false})}
+  if(S.mode=='section')drawAxes();else{g2.clearRect(0,0,fx.width,fx.height);
+    if(flashT>=0&&fl.cg&&fI>.05){g2.lineCap='round';g2.shadowColor='#bcd4ff';g2.shadowBlur=18;const k=Math.min(1,fI/2.5);
+      for(const[a,b]of fl.pts){const A=proj(a,C),B=proj(b,C);if(!A||!B)continue;g2.strokeStyle=`rgba(235,243,255,${k})`;g2.lineWidth=1+3/(1+fl.dist*.4);g2.beginPath();g2.moveTo(A[0],A[1]);g2.lineTo(B[0],B[1]);g2.stroke()}g2.shadowBlur=0}}
+  if(now-hudAt>250){hudAt=now;const mm=Math.floor(simT/60),ss=String(Math.floor(simT%60)).padStart(2,'0'),set=(k,t)=>{const e=$('d_'+k);if(e)e.textContent=t};
+    $('brief').innerHTML=`Время <b>${mm}:${ss}</b> · подъём <b>${st.mw.toFixed(0)} м/с</b> · вершина <b>${st.top.toFixed(1)} км</b> · у земли в центре: <b>${ptype}</b>${prate>0?' '+prate.toFixed(0)+' мм/ч':''}`;
+    $('prog').firstChild.style.width=cl(simT/36,0,100)+'%';
+    set('t',mm+':'+ss);set('w',st.mw.toFixed(1)+' м/с');set('dn',st.dn.toFixed(1)+' м/с');set('top',st.top.toFixed(1)+' км');set('qg',(st.qg*1000).toFixed(2)+' г/кг');
+    set('tmp',st.T.toFixed(1)+' °C');set('pre',ptype+(prate>0?', '+prate.toFixed(0)+' мм/ч':''));set('fl',flashes);set('res',cv.width+'×'+cv.height);set('grid',NX+'×'+NY+'×'+NZ+', шаг '+DXM+' м');set('eff','×'+effSp.toFixed(0)+' из ×'+S.sp)}
+  requestAnimationFrame(frame)}
+main().catch(e=>fail('Ошибка запуска: '+e.message));
+
 </script>
 </body>
 </html>

@@ -84,7 +84,10 @@ async function init(){
   const theta=thermal*Math.exp(-r2/(2*radius*radius))*Math.exp(-h/850);
   // Initialize vapor at the requested relative humidity for the local parcel temperature.
   // The warm thermal seed has a higher saturation mixing ratio than the environment.
-  m0[i*4]=qsat*humidity*Math.exp(0.06*theta);
+  // A small transient supersaturation is initialized only inside the warm updraft seed.
+  // This represents short-lived vapor excess before condensation removes it.
+  const seedSupersaturation=1+0.02*Math.min(1,Math.max(0,theta/Math.max(thermal,0.1)));
+  m0[i*4]=qsat*humidity*Math.exp(0.06*theta)*seedSupersaturation;
   m0[i*4+3]=1e8;
   f0[i*4]=windX;f0[i*4+2]=windZ;
   f0[i*4+3]=theta;

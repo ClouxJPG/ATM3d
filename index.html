@@ -1,9 +1,72 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d14"><title>ATM3d — атмосферный расчёт</title>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d14">
+<title>ATM3d — атмосферная модель</title>
 <style>
-:root{color-scheme:dark;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#080d14;color:#e5edf5}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080d14}main{max-width:1100px;margin:auto;padding:20px;display:grid;gap:14px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0;font-weight:650}p{margin:4px 0;color:#9eafc0}.panel{border:1px solid #263747;background:#0d1620;border-radius:12px;padding:14px}.status{font:13px ui-monospace,monospace;color:#9fc8e8;overflow-wrap:anywhere}.view{height:min(58vh,560px);min-height:260px;background:#05090e;border:1px solid #263747;border-radius:8px;overflow:hidden}canvas{width:100%;height:100%;display:block}button,input{font:inherit}button{background:#1b3447;color:#e9f4fc;border:1px solid #35546a;border-radius:8px;padding:10px 16px}button:disabled{opacity:.4}label{display:flex;align-items:center;gap:10px;color:#bdcbd8;flex-wrap:wrap}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.small{font-size:12px;color:#8396a8}.stats{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-</style></head><body><main><header class="head"><div><h1>ATM3d · вычислительная атмосфера</h1><p>Объёмная сетка и расчёт физических полей</p></div><div class="small">WebGPU · без Three.js</div></header>
-<section class="panel"><div class="stats"><strong>Состояние ядра</strong><span id="steps" class="small">0 шагов</span></div><p id="status" class="status">Запрашивается GPU и загружается вычислительное ядро…</p></section>
-<section class="panel"><div class="view"><canvas id="slice"></canvas></div><p class="small">Горизонтальный срез расчётной концентрации жидкой воды и дождя на выбранной высоте. Цвета отображают значения поля, геометрия облаков не рисуется.</p></section>
-<section class="panel"><div class="controls"><button id="start" disabled>Запустить</button><button id="reset">Пересоздать расчёт</button><label>Высота среза <input id="level" type="range" min="0" max="100" value="45"></label></div></section>
-<section class="panel"><strong>Физическая постановка</strong><p class="small">Тестовое ядро: трёхмерная сетка, перенос скорости и скалярной температуры, плавучесть, итерационная проекция давления, перенос водяного пара, конденсация, автоконверсия облачной воды в дождь и испарение. Начальное возмущение задано как слабая тепловая аномалия.</p><p class="small">Это экспериментальная исследовательская заготовка, а не валидированная метеорологическая модель. Пока нет полноценного уравнения состояния, радиации, аэрозольной активации, ледяной микрофизики, корректного осаждения частиц и проверки сходимости. Не интерпретировать результаты как прогноз.</p></section></main><script type="module" src="./main.js"></script></body></html>
+:root{color-scheme:dark;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#080d14;color:#e5edf5}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080d14}
+main{width:min(1280px,100%);margin:auto;padding:clamp(12px,2vw,24px);display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;font-weight:650}h2{font-size:15px;margin:0 0 12px}
+p{margin:4px 0;color:#9eafc0}.muted{font-size:12px;color:#8396a8}
+.panel{border:1px solid #263747;background:#0d1620;border-radius:14px;padding:14px;min-width:0}
+.status{font:13px ui-monospace,monospace;color:#9fc8e8;overflow-wrap:anywhere}
+.viewport{height:min(68vh,760px);min-height:320px;background:#05090e;border:1px solid #263747;border-radius:10px;overflow:hidden;position:relative}
+.viewport:fullscreen{width:100vw;height:100vh;min-height:0;border:0;border-radius:0;background:#05090e}
+.viewport:fullscreen canvas{width:100%;height:100%}
+canvas{width:100%;height:100%;display:block}
+.viewbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button,select,input{font:inherit}button,select{background:#1b3447;color:#e9f4fc;border:1px solid #35546a;border-radius:9px;padding:10px 14px}
+button:disabled{opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8fc8ff;outline-offset:3px}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.field{display:grid;gap:6px;min-width:0}.field label{font-size:13px;color:#bdcbd8}
+.field input{width:100%;accent-color:#8fc8ff}.field output{font:12px ui-monospace,monospace;color:#9fc8e8}
+select{width:100%;min-width:0}
+.stats{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.note{font-size:12px;color:#8396a8;line-height:1.55}
+@media(max-width:720px){.grid{grid-template-columns:1fr 1fr}.viewport{height:58vh;min-height:300px}}
+@media(max-width:430px){.grid{grid-template-columns:1fr}.viewport{height:55vh}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>ATM3d · вычислительная атмосфера</h1><p>Параметры начального состояния и GPU-расчёт</p></div>
+<div class="muted">WebGPU · экспериментальная модель</div>
+</header>
+<section class="panel">
+<div class="stats"><strong>Состояние ядра</strong><span id="steps" class="muted">0 шагов</span></div>
+<p id="status" class="status">Инициализация GPU…</p>
+</section>
+<section class="panel">
+<div class="viewbar"><strong>Область просмотра</strong><div class="controls"><button id="fullscreen" type="button">На весь экран</button></div></div>
+<div class="viewport" id="viewport"><canvas id="slice"></canvas></div>
+<p class="muted">Сейчас отображается горизонтальный срез расчётной концентрации жидкой воды и дождя на выбранной высоте. Это поле модели, а не готовая объёмная 3D-визуализация.</p>
+<div class="controls" style="margin-top:10px"><label for="level">Высота среза</label><input id="level" type="range" min="0" max="100" value="45"><output id="levelValue">45%</output></div>
+</section>
+<section class="panel">
+<h2>Начальные условия атмосферы</h2>
+<div class="grid">
+<div class="field"><label for="preset">Профиль-заготовка</label><select id="preset"><option value="humid">Влажная неустойчивая атмосфера</option><option value="dry">Сухая атмосфера</option><option value="weak">Слабый прогрев</option><option value="strong">Сильный прогрев</option><option value="custom">Ручные параметры</option></select></div>
+<div class="field"><label for="humidity">Относительная влажность у поверхности</label><input id="humidity" type="range" min="35" max="105" value="98"><output id="humidityValue">98%</output></div>
+<div class="field"><label for="thermal">Начальное тепловое возмущение</label><input id="thermal" type="range" min="0" max="3" step="0.1" value="1.2"><output id="thermalValue">1.2 K</output></div>
+<div class="field"><label for="windX">Ветер запад—восток</label><input id="windX" type="range" min="-15" max="15" step="0.5" value="0"><output id="windXValue">0 м/с</output></div>
+<div class="field"><label for="windZ">Ветер юг—север</label><input id="windZ" type="range" min="-15" max="15" step="0.5" value="0"><output id="windZValue">0 м/с</output></div>
+<div class="field"><label for="seedRadius">Радиус начального возмущения</label><input id="seedRadius" type="range" min="2" max="12" step="0.5" value="5"><output id="seedRadiusValue">5 ячеек</output></div>
+</div>
+<p class="note">Профиль-заготовка устанавливает значения ползунков. После изменения условий нажми «Пересоздать расчёт». Эти параметры задают начальное состояние; текущая физическая схема остаётся упрощённой и не является полноценным прогнозным ядром.</p>
+</section>
+<section class="panel">
+<div class="controls"><button id="start" disabled>Запустить</button><button id="reset">Пересоздать расчёт</button></div>
+</section>
+<section class="panel">
+<strong>Состав текущего вычислительного ядра</strong>
+<p class="note">Трёхмерная сетка, перенос скорости и температуры, плавучесть, итерационная проекция давления, перенос водяного пара, упрощённые конденсация, автоконверсия облачной воды в дождь и испарение. Не реализованы полноценная термодинамика влажного воздуха, радиация, аэрозольная активация, ледяная микрофизика, осаждение гидрометеоров и верифицированная турбулентная схема. Результаты нельзя считать метеорологическим прогнозом.</p>
+</section>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>

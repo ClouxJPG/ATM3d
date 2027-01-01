@@ -32,7 +32,13 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  let c00=mix(c000,c100,f.x); let c10=mix(c010,c110,f.x);
  let c01=mix(c001,c101,f.x); let c11=mix(c011,c111,f.x);
  let adv=mix(mix(c00,c10,f.y),mix(c01,c11,f.y),f.z);
- let m=moistIn[i];
+ let m000=moistIn[index(b.x,b.y,b.z)]; let m100=moistIn[index(b.x+1,b.y,b.z)];
+ let m010=moistIn[index(b.x,b.y+1,b.z)]; let m110=moistIn[index(b.x+1,b.y+1,b.z)];
+ let m001=moistIn[index(b.x,b.y,b.z+1)]; let m101=moistIn[index(b.x+1,b.y,b.z+1)];
+ let m011=moistIn[index(b.x,b.y+1,b.z+1)]; let m111=moistIn[index(b.x+1,b.y+1,b.z+1)];
+ let m00=mix(m000,m100,f.x); let m10=mix(m010,m110,f.x);
+ let m01=mix(m001,m101,f.x); let m11=mix(m011,m111,f.x);
+ let m=mix(mix(m00,m10,f.y),mix(m01,m11,f.y),f.z);
  let lap=at(i32(id.x)-1,i32(id.y),i32(id.z)).w+at(i32(id.x)+1,i32(id.y),i32(id.z)).w+
  at(i32(id.x),i32(id.y)-1,i32(id.z)).w+at(i32(id.x),i32(id.y)+1,i32(id.z)).w+
  at(i32(id.x),i32(id.y),i32(id.z)-1).w+at(i32(id.x),i32(id.y),i32(id.z)+1).w-6.0*src[i].w;
@@ -45,8 +51,7 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.y==0u){out.y=max(out.y,0.0);}
  if(id.y==p.ny-1u){out.y=min(out.y,0.0);}
  dst[i]=out;
- let qv=moistIn[i];
- moistOut[i]=qv;
+ moistOut[i]=m;
 }
 @compute @workgroup_size(4,4,4)
 fn pressureJacobi(@builtin(global_invocation_id) id:vec3<u32>) {

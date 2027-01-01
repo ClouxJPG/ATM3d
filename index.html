@@ -259,16 +259,28 @@ fn dens(p:vec3<f32>,lite:bool)->vec4<f32>{
   let qr=samp(oS+4*N,q);let qn=samp(oS+5*N,q);let qg=samp(oS+6*N,q);
   if(qc<1e-5&&qr+qn+qg<2e-5){return vec4<f32>(0.);}
   let ice=smoothstep(5.5,8.5,p.y);
-  let c=smoothstep(.025,.16,qc/1.2e-3);
   let baseJ=clamp(R[10].z/DXK-1.,0.,f32(NY-1)-.001);
   let baseW=samp(oV+N,vec3<f32>(q.x,baseJ,q.z));
-  let cloudFoot=smoothstep(.08,.38,baseW);
+  // Облачная маска привязана к восходящему потоку у LCL:
+  // она отсекает отдельные карманы конденсата, не связанные с главным очагом.
+  let cloudFoot=smoothstep(.12,.52,baseW);
   var e=.5;var cau=0.;
   let nq=vec3<f32>(p.x*(1.-.6*ice),p.y,p.z*(1.-.6*ice))*2.4;
-  if(!lite){e=.72*fbm(nq)+.28*nz3(nq*.55);cau=.045*(nz3(nq*1.35)-.5)*step(.3,c)*(1.-ice);}
-  let dc=clamp((c+cau-(1.-c)*.32*e*R[9].x)*1.55,0.,1.)*mix(1.,.72,ice)*cloudFoot*step(R[10].z,p.y);
+  if(!lite){
+    e=.62*fbm(nq*.78)+.38*nz3(nq*1.15);
+    cau=.07*(nz3(nq*1.35)-.5)*(1.-ice);
+  }
+  // Неровный порог конденсата убирает прямоугольные границы ячеек сетки.
+  let moisture=qc/1.2e-3;
+  let edge=(e-.5)*.19*R[9].x;
+  let c=smoothstep(.055+edge,.205+edge,moisture);
+  let dc=clamp((c+cau-(1.-c)*.22*e*R[9].x)*1.7,0.,1.)
+    *mix(1.,.72,ice)*cloudFoot*step(R[10].z,p.y);
   let nr=(.55+.8*nz3(vec3<f32>(p.x*2.2,p.y*.8,p.z*2.2)))*(1.-.6*dc);
-  return vec4<f32>(dc,smoothstep(.02,.35,qr/3e-3)*nr,smoothstep(.02,.35,qn/2e-3)*nr,smoothstep(.02,.35,qg/3e-3)*nr);}
+  return vec4<f32>(dc,
+    smoothstep(.02,.35,qr/3e-3)*nr*cloudFoot,
+    smoothstep(.02,.35,qn/2e-3)*nr*cloudFoot,
+    smoothstep(.02,.35,qg/3e-3)*nr*cloudFoot);}
 fn qsat(T:f32,z:f32)->f32{let tc=T-273.15;let es=6.112*exp(17.67*tc/(tc+243.5));let p=1000.*exp(-z/8000.);return .622*es/(p-es);}
 fn dv(v:f32)->vec3<f32>{if(v<0.){return vec3<f32>(1.+v*.84,1.+v*.65,1.+v*.14);}return vec3<f32>(1.-v*.06,1.-v*.65,1.-v*.84);}
 fn slicecol(fc:vec2<f32>)->vec4<f32>{

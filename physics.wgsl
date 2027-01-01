@@ -20,7 +20,7 @@ fn scalar(x:i32,y:i32,z:i32)->f32{return pressureIn[index(x,y,z)];}
 fn saturation(y:u32,theta:f32)->f32 {
   let height=f32(y)*p.dx/1000.0;
   let environmental=max(0.003,0.0145*exp(-0.065*height));
-  return environmental*exp(-0.06*clamp(theta,-15.0,15.0));
+  return environmental*exp(0.06*clamp(theta,-15.0,15.0));
 }
 @compute @workgroup_size(4,4,4)
 fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
@@ -85,8 +85,6 @@ fn microphysics(@builtin(global_invocation_id) id:vec3<u32>) {
  let excess=max(0.0,m.x-qsat);
  let cond=min(m.x,excess*max(p.condensation,0.0)*p.dt);
  m.x-=cond;m.y+=cond;
- // Latent heat release feeds back into parcel buoyancy.
- theta+=cond*2500.0;
  let rain=max(0.0,m.y-0.001)*p.autoconv*p.dt;
  m.y-=rain;m.z+=rain;
  let evap=min(m.z,max(0.0,qsat-m.x)*0.08*p.dt);

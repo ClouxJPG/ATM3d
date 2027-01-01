@@ -81,10 +81,5 @@ fn microphysics(@builtin(global_invocation_id) id:vec3<u32>) {
  let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
  m*=1.0-0.05*sponge*p.dt;
  moistOut[i]=max(m,vec4<f32>(0.0));
- if(id.y>0u){
-   let below=index(i32(id.x),i32(id.y)-1,i32(id.z));
-   let sediment=min(m.z,p.fallSpeed*p.dt*p.invDx*m.z);
-   moistOut[i].z-=sediment;
-   moistOut[below].z+=sediment;
- }
+
 }

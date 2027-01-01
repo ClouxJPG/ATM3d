@@ -148,7 +148,7 @@ async function tick(){
  }
  pass=e.beginComputePass();dispatch(pass,s.pipelines.project,groups(fo,s.fi,mo,s.mi,pi,1-pi));pass.end();
  pass=e.beginComputePass();dispatch(pass,s.pipelines.microphysics,groups(s.fi,fo,mo,s.mi,pi,1-pi));pass.end();
- device.queue.submit([e.finish()]);s.pi=pi;s.step++;steps++;
+ device.queue.submit([e.finish()]);s.pi=pi;s.fi=fo;s.step++;steps++;
  $("#steps").textContent=s.step+" шагов";
  render();
  raf=requestAnimationFrame(tick);

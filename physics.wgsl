@@ -53,7 +53,8 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  out.xyz*=1.0-p.dt*(p.damping*sponge+0.002);
  // Moist-air buoyancy: thermal and water-vapour contributions,
  // reduced by the weight of suspended liquid and ice.
- out.y+=p.dt*p.buoyancy*(out.w+183.0*m.x-300.0*(m.y+m.z+m.w));
+ let environmentalVapour=0.0145*exp(-0.065*f32(id.y)*p.dx/1000.0);
+ out.y+=p.dt*p.buoyancy*(out.w+183.0*(m.x-environmentalVapour)-300.0*(m.y+m.z+m.w));
  // Environmental lapse is 8.5 K/km; a rising parcel cools relative to it.
  out.w-=0.0013*max(out.y,0.0)*p.dt;
  if(id.y==0u){out.y=max(out.y,0.0);}

@@ -15,8 +15,8 @@ fn index(x:i32,y:i32,z:i32)->u32 {
   let xx=clamp(x,0,i32(p.nx)-1); let yy=clamp(y,0,i32(p.ny)-1); let zz=clamp(z,0,i32(p.nz)-1);
   return u32((zz*i32(p.ny)+yy)*i32(p.nx)+xx);
 }
-fn at(a:array<vec4<f32>>,x:i32,y:i32,z:i32)->vec4<f32>{return a[index(x,y,z)];}
-fn scalar(a:array<f32>,x:i32,y:i32,z:i32)->f32{return a[index(x,y,z)];}
+fn at(x:i32,y:i32,z:i32)->vec4<f32>{return src[index(x,y,z)];}
+fn scalar(x:i32,y:i32,z:i32)->f32{return pressureIn[index(x,y,z)];}
 @compute @workgroup_size(4,4,4)
 fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
@@ -25,17 +25,17 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  let back=vec3<f32>(f32(id.x),f32(id.y),f32(id.z))-v*p.dt*p.invDx;
  let q=clamp(back,vec3<f32>(0.0),vec3<f32>(f32(p.nx-1u),f32(p.ny-1u),f32(p.nz-1u)));
  let b=vec3<i32>(floor(q)); let f=fract(q);
- let c000=at(src,b.x,b.y,b.z); let c100=at(src,b.x+1,b.y,b.z);
- let c010=at(src,b.x,b.y+1,b.z); let c110=at(src,b.x+1,b.y+1,b.z);
- let c001=at(src,b.x,b.y,b.z+1); let c101=at(src,b.x+1,b.y,b.z+1);
- let c011=at(src,b.x,b.y+1,b.z+1); let c111=at(src,b.x+1,b.y+1,b.z+1);
+ let c000=at(b.x,b.y,b.z); let c100=at(b.x+1,b.y,b.z);
+ let c010=at(b.x,b.y+1,b.z); let c110=at(b.x+1,b.y+1,b.z);
+ let c001=at(b.x,b.y,b.z+1); let c101=at(b.x+1,b.y,b.z+1);
+ let c011=at(b.x,b.y+1,b.z+1); let c111=at(b.x+1,b.y+1,b.z+1);
  let c00=mix(c000,c100,f.x); let c10=mix(c010,c110,f.x);
  let c01=mix(c001,c101,f.x); let c11=mix(c011,c111,f.x);
  let adv=mix(mix(c00,c10,f.y),mix(c01,c11,f.y),f.z);
  let m=moistIn[i];
- let lap=at(src,i32(id.x)-1,i32(id.y),i32(id.z)).w+at(src,i32(id.x)+1,i32(id.y),i32(id.z)).w+
- at(src,i32(id.x),i32(id.y)-1,i32(id.z)).w+at(src,i32(id.x),i32(id.y)+1,i32(id.z)).w+
- at(src,i32(id.x),i32(id.y),i32(id.z)-1).w+at(src,i32(id.x),i32(id.y),i32(id.z)+1).w-6.0*src[i].w;
+ let lap=at(i32(id.x)-1,i32(id.y),i32(id.z)).w+at(i32(id.x)+1,i32(id.y),i32(id.z)).w+
+ at(i32(id.x),i32(id.y)-1,i32(id.z)).w+at(i32(id.x),i32(id.y)+1,i32(id.z)).w+
+ at(i32(id.x),i32(id.y),i32(id.z)-1).w+at(i32(id.x),i32(id.y),i32(id.z)+1).w-6.0*src[i].w;
  var out=adv;
  out.w=adv.w+p.dt*0.015*lap;
  let zfrac=f32(id.y)/f32(p.ny-1u);
@@ -52,17 +52,17 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
 fn pressureJacobi(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
  let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);let i=index(x,y,z);
- let div=(at(src,x+1,y,z).x-at(src,x-1,y,z).x+at(src,x,y+1,z).y-at(src,x,y-1,z).y+at(src,x,y,z+1).z-at(src,x,y,z-1).z)*0.5*p.invDx;
- let sum=scalar(pressureIn,x-1,y,z)+scalar(pressureIn,x+1,y,z)+scalar(pressureIn,x,y-1,z)+scalar(pressureIn,x,y+1,z)+scalar(pressureIn,x,y,z-1)+scalar(pressureIn,x,y,z+1);
+ let div=(at(x+1,y,z).x-at(x-1,y,z).x+at(x,y+1,z).y-at(x,y-1,z).y+at(x,y,z+1).z-at(x,y,z-1).z)*0.5*p.invDx;
+ let sum=pressureIn[index(x-1,y,z)]+pressureIn[index(x+1,y,z)]+pressureIn[index(x,y-1,z)]+pressureIn[index(x,y+1,z)]+pressureIn[index(x,y,z-1)]+pressureIn[index(x,y,z+1)];
  pressureOut[i]=(sum-div*p.dx*p.dx)/6.0;
 }
 @compute @workgroup_size(4,4,4)
 fn project(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
  let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);let i=index(x,y,z);
- let gx=(scalar(pressureIn,x+1,y,z)-scalar(pressureIn,x-1,y,z))*0.5*p.invDx;
- let gy=(scalar(pressureIn,x,y+1,z)-scalar(pressureIn,x,y-1,z))*0.5*p.invDx;
- let gz=(scalar(pressureIn,x,y,z+1)-scalar(pressureIn,x,y,z-1))*0.5*p.invDx;
+ let gx=(scalar(x+1,y,z)-scalar(x-1,y,z))*0.5*p.invDx;
+ let gy=(scalar(x,y+1,z)-scalar(x,y-1,z))*0.5*p.invDx;
+ let gz=(scalar(x,y,z+1)-scalar(x,y,z-1))*0.5*p.invDx;
  var v=src[i];v.xyz-=vec3<f32>(gx,gy,gz)*p.dt;dst[i]=v;
 }
 @compute @workgroup_size(4,4,4)

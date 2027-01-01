@@ -17,7 +17,7 @@ p{margin:4px 0;color:#9eafc0}.muted{font-size:12px;color:#8396a8}
 .viewport{height:min(68vh,760px);min-height:320px;background:#05090e;border:1px solid #263747;border-radius:10px;overflow:hidden;position:relative}
 .viewport:fullscreen{width:100vw;height:100vh;min-height:0;border:0;border-radius:0;background:#05090e}
 .viewport:fullscreen canvas{width:100%;height:100%}
-canvas{width:100%;height:100%;display:block}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 .viewbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 button,select,input{font:inherit}button,select{background:#1b3447;color:#e9f4fc;border:1px solid #35546a;border-radius:9px;padding:10px 14px}
 button:disabled{opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8fc8ff;outline-offset:3px}
@@ -35,8 +35,8 @@ select{width:100%;min-width:0}
 <body>
 <main>
 <header>
-<div><h1>ATM3d · вычислительная атмосфера</h1><p>Параметры начального состояния и GPU-расчёт</p></div>
-<div class="muted">WebGPU · экспериментальная модель</div>
+<div><h1>ATM3d · вычислительная атмосфера</h1><p>Трёхмерная расчётная область · объёмная визуализация</p></div>
+<div class="muted">WebGPU · 3D volume ray marching</div>
 </header>
 <section class="panel">
 <div class="stats"><strong>Состояние ядра</strong><span id="steps" class="muted">0 шагов</span></div>

@@ -79,9 +79,17 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
   var bsum=0.;var cmax=0.;
   for(var m:i32=0;m<8;m=m+1){if(m>=i32(pp[2].z)){break;}
     let o=pt(m);let dx=x-o.x;let dy=y-o.y;
-    if(tt<.5){let r2=(dx*dx+dy*dy)/(R*R)+(zc-450.)*(zc-450.)/(R*R*.16);bsum=bsum+exp(-r2);}
-    else if(tt<1.5){cmax=max(cmax,(1.-smoothstep(R-1500.,R,abs(dx)))*(1.-smoothstep(1800.,2600.,zc)));}}
-  th=th+amp*min(bsum,1.5)-amp*cmax;qv=qv*(1.+.05*min(bsum,1.5))*(1.-.3*cmax);
+    if(tt<.5){
+      // Тепловой импульс начинается у поверхности и затухает с высотой.
+      // Влажность не подмешивается искусственно: облачная вода возникает
+      // только после подъёма воздуха до уровня конденсации.
+      let r2=(dx*dx+dy*dy)/(R*R)+(zc*zc)/(R*R*.25);
+      bsum=bsum+exp(-r2);
+    }else if(tt<1.5){
+      cmax=max(cmax,(1.-smoothstep(R-1500.,R,abs(dx)))*(1.-smoothstep(1800.,2600.,zc)));
+    }}
+  th=th+amp*min(bsum,1.5)-amp*cmax;
+  qv=qv*(1.-.3*cmax);
   M[oS+n]=th;M[oS+N+n]=qv;
   for(var f:i32=2;f<7;f=f+1){M[oS+f*N+n]=0.;}
   M[oV+n]=E[j*8+5];M[oV+N+n]=0.;M[oV+2*N+n]=E[j*8+6];M[oP+n]=0.;M[oP2+n]=0.;}
@@ -126,6 +134,7 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
   var qr=max(M[oS2+4*N+n],0.);var qn=max(M[oS2+5*N+n],0.);var qg=max(M[oS2+6*N+n],0.);
   let kf=LF/CP/pi;let kv=LV/CP/pi;let ks=LS/CP/pi;
   var T=th*pi;
+  let aboveLCL=(f32(j)+.5)*DX>=pp[3].x;
   if(T<235.){qi=qi+qc;th=th+kf*qc;qc=0.;}
   if(T<268.&&qc>0.){let r=min(1.,dt*2e-7*(exp(.66*min(273.15-T,40.))-1.));let fr=qc*r;qc=qc-fr;qi=qi+fr;th=th+kf*fr;}
   if(T<268.&&qr>0.){let r=min(1.,dt*1e-6*(exp(.66*min(273.15-T,40.))-1.));let fr=qr*r;qr=qr-fr;qg=qg+fr;th=th+kf*fr;}
@@ -136,7 +145,10 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
     if(qi>1e-9){let gi=LS*LS*qsi/(CP*RV*T*T);var dep=(qv-qsi)/(1.+gi);dep=clamp(dep,-qi,qv);dep=dep*(1.-exp(-dt/150.));qv=qv-dep;qi=qi+dep;th=th+ks*dep;}
   }
   T=th*pi;
-  var qsl=qsf(esl(T),pb);var gl=LV*LV*qsl/(CP*RV*T*T);var dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
+  if(aboveLCL){
+    var qsl=qsf(esl(T),pb);var gl=LV*LV*qsl/(CP*RV*T*T);
+    var dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
+  }
   T=th*pi;
   if(T>268.){let a=max(0.,qc-6e-4)*.0015*dt;let ac=dt*2.2*qc*pow(qr+1e-9,.875);let c=min(qc,a+ac);qc=qc-c;qr=qr+c;}
   let ai=min(qi,max(0.,qi-2e-4)*.001*dt);qi=qi-ai;qn=qn+ai;
@@ -157,7 +169,11 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
   if(T<273.15&&qv<qi2&&qn+qg>1e-9){
     let g3=LS*LS*qi2/(CP*RV*T*T);let f=min(1.,dt*.002*(1.+20.*sqrt((qn+qg)*1e3)));let tot=f*(qi2-qv)/(1.+g3);
     let sn=min(qn,tot*qn/(qn+qg));let sg=min(qg,.3*tot*qg/(qn+qg));qn=qn-sn;qg=qg-sg;qv=qv+sn+sg;th=th-ks*(sn+sg);}
-  T=th*pi;qsl=qsf(esl(T),pb);gl=LV*LV*qsl/(CP*RV*T*T);dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
+  T=th*pi;
+  if(aboveLCL){
+    qsl=qsf(esl(T),pb);gl=LV*LV*qsl/(CP*RV*T*T);
+    dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
+  }
   // оседание дождя, снега и крупы/града: падают быстрее при большой массе
   let ja=min(j+1,NY-1);let a=idc(i,ja,k);var inr=0.;var inn=0.;var ing=0.;
   if(j<NY-1){let qa=M[oS2+4*N+a];let na=M[oS2+5*N+a];let ga=M[oS2+6*N+a];
@@ -403,7 +419,7 @@ function pressure(p){run(p,['div']);for(let i=0;i<15;i++)run(p,['jab','jba']);ru
 function stepSim(p){run(p,['buoy','adv','mc','micro']);pressure(p)}
 function startSim(){
   buildSim();const s=sounding(NY,DXM);sndInfo=s;dev.queue.writeBuffer(EB,0,s.E);
-  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,1,P.spread*1000,0,0,0,0]));
+  dev.queue.writeBuffer(PB,0,new Float32Array([DTS,9.81,P.trig,P.amp,seed%9973,P.flux,P.rad*1000,0,NX>>1,NZ>>1,1,P.spread*1000,s.lcl,0,0,0]));
   const e=dev.createCommandEncoder(),p=e.beginComputePass();run(p,['init']);for(let i=0;i<3;i++)pressure(p);p.end();dev.queue.submit([e.finish()]);
   simT=0;snowCov=wetCov=0;flashT=-9;flashes=0;running=true;playing=true;$('play').textContent='Пауза';$('setup').hidden=true;
   O.px=O.py=O.pz=0;resize();setMode(S.mode)}

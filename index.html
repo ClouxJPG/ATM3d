@@ -145,9 +145,10 @@ fn pt(m:i32)->vec2<f32>{if(m==0){return vec2<f32>(0.,0.);}return vec2<f32>((hh(m
     if(qi>1e-9){let gi=LS*LS*qsi/(CP*RV*T*T);var dep=(qv-qsi)/(1.+gi);dep=clamp(dep,-qi,qv);dep=dep*(1.-exp(-dt/150.));qv=qv-dep;qi=qi+dep;th=th+ks*dep;}
   }
   T=th*pi;
+  var qsl=0.;var gl=0.;var dq=0.;
   if(aboveLCL){
-    var qsl=qsf(esl(T),pb);var gl=LV*LV*qsl/(CP*RV*T*T);
-    var dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
+    qsl=qsf(esl(T),pb);gl=LV*LV*qsl/(CP*RV*T*T);
+    dq=max((qv-qsl)/(1.+gl),-qc);qv=qv-dq;qc=qc+dq;th=th+kv*dq;
   }
   T=th*pi;
   if(T>268.){let a=max(0.,qc-6e-4)*.0015*dt;let ac=dt*2.2*qc*pow(qr+1e-9,.875);let c=min(qc,a+ac);qc=qc-c;qr=qr+c;}

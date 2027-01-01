@@ -79,17 +79,51 @@ fn project(@builtin(global_invocation_id) id:vec3<u32>) {
 @compute @workgroup_size(4,4,4)
 fn microphysics(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
- let i=index(i32(id.x),i32(id.y),i32(id.z));
- var m=moistIn[i];var theta=src[i].w;
- let qsat=saturation(id.y,theta);
- let excess=max(0.0,m.x-qsat);
- let cond=min(m.x,excess*max(p.condensation,0.0)*p.dt);
- m.x-=cond;m.y+=cond;
+ let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);
+ let i=index(x,y,z);
+ var m=moistIn[i];
+ var state=src[i];
+ let qsat=saturation(id.y,state.w);
+
+ // Saturation adjustment: condensation releases latent heat; evaporation cools.
+ let excess=m.x-qsat;
+ if(excess>0.0){
+   let cond=min(m.x,excess*clamp(p.condensation*p.dt,0.0,1.0));
+   m.x-=cond;m.y+=cond;state.w+=2500.0*cond;
+ }else{
+   let evap=min(m.y,(-excess)*0.08*p.dt);
+   m.y-=evap;m.x+=evap;state.w-=2500.0*evap;
+ }
+
+ // Warm-rain autoconversion and collection.
  let rain=max(0.0,m.y-0.001)*p.autoconv*p.dt;
  m.y-=rain;m.z+=rain;
- let evap=min(m.z,max(0.0,qsat-m.x)*0.08*p.dt);
- m.z-=evap;m.x+=evap;
+
+ // Simple mixed-phase conversion. This is a bulk approximation, not a CM1
+ // double-moment or spectral-bin microphysics scheme.
+ let cold=clamp((-state.w-8.0)/12.0,0.0,1.0);
+ let freeze=min(m.y,m.y*cold*0.025*p.dt);
+ m.y-=freeze;m.w+=freeze;state.w+=333.0*freeze;
+ let warm=clamp(state.w/4.0,0.0,1.0);
+ let melt=min(m.w,m.w*warm*0.04*p.dt);
+ m.w-=melt;m.z+=melt;state.w-=333.0*melt;
+
+ // Sedimentation of rain and ice: downward transfer from the cell above.
+ let fall=clamp(p.fallSpeed*p.dt/p.dx,0.0,0.8);
+ let above=index(x,y+1,z);
+ let rainAbove=select(0.0,moistIn[above].z,y+1<i32(p.ny));
+ let iceAbove=select(0.0,moistIn[above].w,y+1<i32(p.ny));
+ let rainOut=m.z*fall;
+ let iceOut=m.w*fall;
+ m.z=m.z-rainOut+rainAbove*fall;
+ m.w=m.w-iceOut+iceAbove*fall;
+
+ // Evaporation of falling rain in subsaturated air.
+ let evap=min(m.z,max(0.0,qsat-m.x)*0.04*p.dt);
+ m.z-=evap;m.x+=evap;state.w-=2500.0*evap;
+
  let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
- m*=1.0-0.05*sponge*p.dt;
+ m*=1.0-0.02*sponge*p.dt;
  moistOut[i]=max(m,vec4<f32>(0.0));
+ dst[i]=state;
 }

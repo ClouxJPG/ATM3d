@@ -37,9 +37,9 @@ fn fragmentMain(@builtin(position) frag:vec4<f32>)->@location(0) vec4<f32>{
   let aspect=rp.view.x;
   let tanHalf=rp.view.y;
   let yaw=rp.camera.x;let pitch=rp.camera.y;let distance=rp.camera.z;
-  let target=vec3<f32>(0.0,0.0,0.0);
-  let origin=target+vec3<f32>(distance*cos(pitch)*sin(yaw),distance*sin(pitch),distance*cos(pitch)*cos(yaw));
-  let forward=normalize(target-origin);
+  let lookAt=vec3<f32>(0.0,0.0,0.0);
+  let origin=lookAt+vec3<f32>(distance*cos(pitch)*sin(yaw),distance*sin(pitch),distance*cos(pitch)*cos(yaw));
+  let forward=normalize(lookAt-origin);
   let right=normalize(cross(forward,vec3<f32>(0.0,1.0,0.0)));
   let up=normalize(cross(right,forward));
   let ndc=vec2<f32>((frag.x/rp.view.z)*2.0-1.0,1.0-(frag.y/rp.view.w)*2.0);

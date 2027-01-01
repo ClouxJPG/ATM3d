@@ -1,0 +1,90 @@
+struct Params {
+  nx:u32, ny:u32, nz:u32, count:u32,
+  dx:f32, dt:f32, invDx:f32, buoyancy:f32,
+  damping:f32, condensation:f32, autoconv:f32, fallSpeed:f32,
+};
+@group(0) @binding(0) var<uniform> p:Params;
+@group(0) @binding(1) var<storage,read> src:array<vec4<f32>>;
+@group(0) @binding(2) var<storage,read_write> dst:array<vec4<f32>>;
+@group(0) @binding(3) var<storage,read> moistIn:array<vec4<f32>>;
+@group(0) @binding(4) var<storage,read_write> moistOut:array<vec4<f32>>;
+@group(0) @binding(5) var<storage,read> pressureIn:array<f32>;
+@group(0) @binding(6) var<storage,read_write> pressureOut:array<f32>;
+
+fn index(x:i32,y:i32,z:i32)->u32 {
+  let xx=clamp(x,0,i32(p.nx)-1); let yy=clamp(y,0,i32(p.ny)-1); let zz=clamp(z,0,i32(p.nz)-1);
+  return u32((zz*i32(p.ny)+yy)*i32(p.nx)+xx);
+}
+fn at(a:array<vec4<f32>>,x:i32,y:i32,z:i32)->vec4<f32>{return a[index(x,y,z)];}
+fn scalar(a:array<f32>,x:i32,y:i32,z:i32)->f32{return a[index(x,y,z)];}
+@compute @workgroup_size(4,4,4)
+fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
+ if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
+ let i=index(i32(id.x),i32(id.y),i32(id.z));
+ let v=src[i].xyz;
+ let back=vec3<f32>(f32(id.x),f32(id.y),f32(id.z))-v*p.dt*p.invDx;
+ let q=clamp(back,vec3<f32>(0.0),vec3<f32>(f32(p.nx-1u),f32(p.ny-1u),f32(p.nz-1u)));
+ let b=vec3<i32>(floor(q)); let f=fract(q);
+ let c000=at(src,b.x,b.y,b.z); let c100=at(src,b.x+1,b.y,b.z);
+ let c010=at(src,b.x,b.y+1,b.z); let c110=at(src,b.x+1,b.y+1,b.z);
+ let c001=at(src,b.x,b.y,b.z+1); let c101=at(src,b.x+1,b.y,b.z+1);
+ let c011=at(src,b.x,b.y+1,b.z+1); let c111=at(src,b.x+1,b.y+1,b.z+1);
+ let c00=mix(c000,c100,f.x); let c10=mix(c010,c110,f.x);
+ let c01=mix(c001,c101,f.x); let c11=mix(c011,c111,f.x);
+ let adv=mix(mix(c00,c10,f.y),mix(c01,c11,f.y),f.z);
+ let m=moistIn[i];
+ let lap=at(src,i32(id.x)-1,i32(id.y),i32(id.z)).w+at(src,i32(id.x)+1,i32(id.y),i32(id.z)).w+
+ at(src,i32(id.x),i32(id.y)-1,i32(id.z)).w+at(src,i32(id.x),i32(id.y)+1,i32(id.z)).w+
+ at(src,i32(id.x),i32(id.y),i32(id.z)-1).w+at(src,i32(id.x),i32(id.y),i32(id.z)+1).w-6.0*src[i].w;
+ var out=adv;
+ out.w=adv.w+p.dt*0.015*lap;
+ let zfrac=f32(id.y)/f32(p.ny-1u);
+ let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
+ out.xyz*=1.0-p.dt*(p.damping*sponge+0.002);
+ out.y+=p.dt*p.buoyancy*out.w;
+ if(id.y==0u){out.y=max(out.y,0.0);}
+ if(id.y==p.ny-1u){out.y=min(out.y,0.0);}
+ dst[i]=out;
+ let qv=moistIn[i];
+ moistOut[i]=qv;
+}
+@compute @workgroup_size(4,4,4)
+fn pressureJacobi(@builtin(global_invocation_id) id:vec3<u32>) {
+ if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
+ let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);let i=index(x,y,z);
+ let div=(at(src,x+1,y,z).x-at(src,x-1,y,z).x+at(src,x,y+1,z).y-at(src,x,y-1,z).y+at(src,x,y,z+1).z-at(src,x,y,z-1).z)*0.5*p.invDx;
+ let sum=scalar(pressureIn,x-1,y,z)+scalar(pressureIn,x+1,y,z)+scalar(pressureIn,x,y-1,z)+scalar(pressureIn,x,y+1,z)+scalar(pressureIn,x,y,z-1)+scalar(pressureIn,x,y,z+1);
+ pressureOut[i]=(sum-div*p.dx*p.dx)/6.0;
+}
+@compute @workgroup_size(4,4,4)
+fn project(@builtin(global_invocation_id) id:vec3<u32>) {
+ if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
+ let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);let i=index(x,y,z);
+ let gx=(scalar(pressureIn,x+1,y,z)-scalar(pressureIn,x-1,y,z))*0.5*p.invDx;
+ let gy=(scalar(pressureIn,x,y+1,z)-scalar(pressureIn,x,y-1,z))*0.5*p.invDx;
+ let gz=(scalar(pressureIn,x,y,z+1)-scalar(pressureIn,x,y,z-1))*0.5*p.invDx;
+ var v=src[i];v.xyz-=vec3<f32>(gx,gy,gz)*p.dt;dst[i]=v;
+}
+@compute @workgroup_size(4,4,4)
+fn microphysics(@builtin(global_invocation_id) id:vec3<u32>) {
+ if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
+ let i=index(i32(id.x),i32(id.y),i32(id.z));
+ var m=moistIn[i];let theta=src[i].w;
+ let saturation=max(0.001,0.012*exp(-0.055*f32(id.y)*p.dx/1000.0));
+ let excess=max(0.0,m.x-saturation);
+ let cond=min(m.x,excess*p.condensation*p.dt);
+ m.x-=cond;m.y+=cond;
+ let rain=max(0.0,m.y-0.001)*p.autoconv*p.dt;
+ m.y-=rain;m.z+=rain;
+ let evap=min(m.z,max(0.0,saturation-m.x)*0.08*p.dt);
+ m.z-=evap;m.x+=evap;
+ let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
+ m*=1.0-0.05*sponge*p.dt;
+ moistOut[i]=max(m,vec4<f32>(0.0));
+ if(id.y>0u){
+   let below=index(i32(id.x),i32(id.y)-1,i32(id.z));
+   let sediment=min(m.z,p.fallSpeed*p.dt*p.invDx*m.z);
+   moistOut[i].z-=sediment;
+   moistOut[below].z+=sediment;
+ }
+}

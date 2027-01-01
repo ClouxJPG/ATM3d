@@ -31,8 +31,8 @@ async function tick(){if(!run)return;const s=solver,e=device.createCommandEncode
  let pass=e.beginComputePass();dispatch(pass,s.pipelines.advect,groups(s.pipelines.advect,s.fi,fo,s.mi,mo,s.pi,1-s.pi));pass.end();
  let pi=s.pi;for(let n=0;n<12;n++){const po=1-pi;pass=e.beginComputePass();dispatch(pass,s.pipelines.pressureJacobi,groups(s.pipelines.pressureJacobi,fo,s.fi,mo,s.mi,pi,po));pass.end();pi=po;}
  pass=e.beginComputePass();dispatch(pass,s.pipelines.project,groups(s.pipelines.project,fo,s.fi,mo,s.mi,pi,1-pi));pass.end();
- pass=e.beginComputePass();dispatch(pass,s.pipelines.microphysics,groups(s.pipelines.microphysics,s.fi,fo,s.mi,mo,pi,1-pi));pass.end();
- device.queue.submit([e.finish()]);s.fi=1-s.fi;s.mi=1-s.mi;s.pi=1-pi;s.step++;steps++;
+ pass=e.beginComputePass();dispatch(pass,s.pipelines.microphysics,groups(s.pipelines.microphysics,s.fi,fo,mo,s.mi,pi,1-pi));pass.end();
+ device.queue.submit([e.finish()]);s.pi=pi;s.step++;steps++;
  if(steps%5===0){const bytes=s.count*16,read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),enc=device.createCommandEncoder();enc.copyBufferToBuffer(s.moisture[s.mi],0,read,0,bytes);device.queue.submit([enc.finish()]);await read.mapAsync(GPUMapMode.READ);s.moistData=new Float32Array(read.getMappedRange().slice(0));read.unmap();read.destroy();draw(s.moistData);$("#steps").textContent=s.step+" шагов";}
  raf=requestAnimationFrame(tick)}
 $("#start").addEventListener("click",()=>{if(!solver)return;run=!run;$("#start").textContent=run?"Пауза":"Запустить";if(run)tick();else cancelAnimationFrame(raf)});

@@ -413,7 +413,7 @@ function drawSnd(){const c=$('snd'),g=c.getContext('2d'),W=c.width,H=c.height;g.
 // ---------- WebGPU ----------
 function buildSim(){
   [NX,NY,NZ,DXM]=GRIDS[P.grid];N=NX*NY*NZ;DXK=DXM/1000;LX=NX*DXK;LY=NY*DXK;LZ=NZ*DXK;wg=Math.ceil(N/64);
-  if(M)M.destroy();M=dev.createBuffer({size:30*N*4,usage:GPUBufferUsage.STORAGE});
+  if(M)M.destroy();if(EB)EB.destroy();M=dev.createBuffer({size:30*N*4,usage:GPUBufferUsage.STORAGE});
   EB=dev.createBuffer({size:NY*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   const pre=`const NX:i32=${NX};const NY:i32=${NY};const NZ:i32=${NZ};const N:i32=${N};const DX:f32=${F(DXM)};const DXK:f32=${F(DXK)};const LXK:f32=${F(LX)};const LYK:f32=${F(LY)};const LZK:f32=${F(LZ)};const oV:i32=0;const oV2:i32=${3*N};const oS:i32=${6*N};const oS1:i32=${13*N};const oS2:i32=${20*N};const oP:i32=${27*N};const oP2:i32=${28*N};const oD:i32=${29*N};\n`;
   const cm=dev.createShaderModule({code:pre+WSIM_HEAD+WCOMMON+WSIM}),rm=dev.createShaderModule({code:pre+WREND_HEAD+WCOMMON+WREND});
@@ -476,7 +476,7 @@ const PRESETS=[
  ['Моноячейка',{t:30,dd:7,g1:6.5,g2:7,ztr:11,hq:2.5,u0:0,u6:4,v6:0,frame:1,trig:0,amp:3,rad:3,flux:0,n:1,spread:5},'Один центральный тёплый пузырь и одна главная восходящая колонна. Слабый сдвиг ветра: восходящий поток и зона осадков остаются близко друг к другу. Ожидаемая структура — одиночная башня облака, расширение наверху, затем осадки и холодный след. Это начальная конфигурация, а не заранее нарисованная ячейка.'],
  ['Мультиячейка',{t:30,dd:7,g1:6.7,g2:7,ztr:11,hq:2.8,u0:-3,u6:13,v6:0,frame:1,trig:0,amp:2.5,rad:2.5,flux:0,n:4,spread:6},'Четыре раздельных стартовых пузыря по окружности и умеренный сдвиг. Модель должна развивать несколько восходящих колонн; их объединение и повторное зарождение зависят от рассчитанного холодного пула. Полный жизненный цикл мультиячейки здесь не задан искусственно.'],
  ['Суперъячейка',{t:32,dd:6,g1:7.2,g2:7.4,ztr:12,hq:3,u0:0,u6:24,v6:14,frame:1,trig:0,amp:4,rad:3.5,flux:0,n:1,spread:5},'Один стартовый пузырь, сильный сдвиг скорости и поворот ветра с высотой. Целевая структура — наклонённая восходящая колонна с вынесенной относительно неё областью осадков. В этой упрощённой модели мезоциклон не параметризован полностью, поэтому реалистичное вращение не гарантируется.'],
- ['Линия шквалов',{t:30,dd:7,g1:6.8,g2:7.2,ztr:11.5,hq:3,u0:-4,u6:16,v6:0,frame:1,trig:1,amp:8,rad:3,flux:0,n:1,spread:5},'Пять стартовых точек вдоль одной линии холодного фронта. Это задаёт протяжённую зону подъёма; непрерывная линия шквалов и вал холодного воздуха должны возникать из расчёта, а не рисоваться готовой полосой.'],
+ ['Линия шквалов',{t:30,dd:7,g1:6.8,g2:7.2,ztr:11.5,hq:3,u0:-4,u6:16,v6:0,frame:1,trig:1,amp:8,rad:3,flux:0,n:5,spread:2.5},'Пять стартовых точек вдоль одной линии холодного фронта. Это задаёт протяжённую зону подъёма; непрерывная линия шквалов и вал холодного воздуха должны возникать из расчёта, а не рисоваться готовой полосой.'],
  ['Град',{t:24,dd:9,g1:7.5,g2:7.6,ztr:12,hq:2.5,u0:0,u6:20,v6:8,frame:1,trig:0,amp:4,rad:3,flux:0,n:1,spread:5},'Много энергии, низкий уровень 0 °C (около 3,5 км), сильный сдвиг. Крупа растёт в сильном потоке и падает как град, если долетит до земли.'],
  ['Тропический ливень',{t:32,dd:3,g1:6,g2:6.5,ztr:12,hq:4.5,u0:-2,u6:4,v6:0,frame:1,trig:2,amp:3,rad:3,flux:350,n:3,spread:6},'Тёплый, очень влажный воздух, слабый ветер. Несколько очагов от нагрева земли, тёплый дождь, льда почти нет.'],
  ['Снежный заряд',{t:-6,dd:1,g1:6.8,g2:5,ztr:8,hq:2,u0:3,u6:12,v6:0,frame:1,trig:3,amp:3,rad:3,flux:120,n:1,spread:5},'Мороз, нагрев земли снизу (как над тёплой водой). Неглубокая конвекция, у земли снег.'],
@@ -489,7 +489,7 @@ const PRESETS=[
    [...tc.children].forEach((x,j)=>x.classList.toggle('on',j==P.trig));pd.textContent=d;
    [...row.children].forEach(x=>x.classList.toggle('on',x===b));drawSnd()};row.appendChild(b)});
  su.insertBefore(pd,su.firstChild);su.insertBefore(row,su.firstChild)}
-$('go').onclick=()=>{if(!ready){fail('WebGPU ещё не готов');return}seed=(Math.random()*9999)|0;startSim()};
+$('go').onclick=()=>{if(!ready){fail('WebGPU ещё не готов');return}seed=(Math.random()*9999)|0;try{startSim()}catch(e){fail('Не удалось запустить расчёт: '+(e?.message||e));console.error(e)}};
 function sect(title,open,fn){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title}</summary>`;fn(d);side.appendChild(d)}
 let qchips;
 function applyQ(i){const p=QP[i];S.qual=i;S.q=p[1];S.steps=p[2];S.nsh=p[3];S.oct=p[4];qEff=S.q;resize();['q','steps','nsh','oct'].forEach(k=>{const x=inputs[k];if(x){x.i.value=S[k];x.show()}});[...qchips.children].forEach((b,j)=>b.classList.toggle('on',j==i))}
@@ -542,3 +542,131 @@ cv.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;
   else{yaw-=dx*.004/S.focal*1.4;pitch=cl(pitch+dy*.004/S.focal*1.4,-.05,1.4)}
   ptr.set(e.pointerId,[e.clientX,e.clientY])};
 cv.addEventListener('wheel',e=>{e.preventDefault();if(S.mode=='orbit')O.d=cl(O.d*Math.exp(e.deltaY*.001),2,45);else S.focal=cl(S.focal*(e.deltaY<0?1.08:.93),.9,2.6)},{passive:false}
+);
+
+// ---------- запуск WebGPU и визуализация ----------
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,1.5);
+  const w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  if(fx.width!==w||fx.height!==h){fx.width=w;fx.height=h}
+}
+function setUniforms(now){
+  applyCam();
+  const C=cam(),el=S.el,az=.72,ce=Math.cos(el);
+  const sun=[Math.cos(az)*ce,Math.sin(el),Math.sin(az)*ce];
+  const W=cv.width,H=cv.height,near=S.mode==='orbit'?.18:.02;
+  const a=new Float32Array(48);
+  a.set([cx,cy,cz,1],0);
+  a.set([C.f[0],C.f[1],C.f[2],0],4);
+  a.set([C.r[0],C.r[1],C.r[2],0],8);
+  a.set([C.u[0],C.u[1],C.u[2],0],12);
+  a.set([sun[0],sun[1],sun[2],el],16);
+  a.set([fl.x,fl.y,fl.z,fl.pow],20);
+  a.set([W,H,S.focal,simT],24);
+  a.set([S.steps,S.nsh,S.oct,S.mode==='section'?1:0],28);
+  a.set([S.expo,S.contr,S.sat,S.dmul],32);
+  a.set([S.detl,near,S.field,S.slice],36);
+  a.set([near,near,0,72],40);
+  a.set([0,0,W,H],44);
+  dev.queue.writeBuffer(RBUF,0,a);
+}
+function drawFrame(now){
+  if(!running||!rpipe||!ctx)return;
+  setUniforms(now);
+  const enc=dev.createCommandEncoder();
+  const pass=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),clearValue:{r:.015,g:.022,b:.035,a:1},loadOp:'clear',storeOp:'store'}]});
+  pass.setPipeline(rpipe);pass.setBindGroup(0,rbg);pass.draw(3);pass.end();
+  dev.queue.submit([enc.finish()]);
+  if(g2)g2.clearRect(0,0,fx.width,fx.height);
+}
+function updateStats(){
+  if(!running||reading||!dev||!RB)return;
+  reading=true;
+  try{
+    const enc=dev.createCommandEncoder();
+    enc.clearBuffer(ST,0,64);
+    const p=enc.beginComputePass();run(p,['stats','probe']);p.end();
+    enc.copyBufferToBuffer(ST,0,RB,0,64);
+    dev.queue.submit([enc.finish()]);
+    RB.mapAsync(GPUMapMode.READ).then(()=>{
+      const copy=RB.getMappedRange().slice(0);
+      onStats(copy);RB.unmap();reading=false;updateHud();
+    }).catch(e=>{reading=false;fail('Не удалось прочитать статистику GPU: '+(e?.message||e))});
+  }catch(e){reading=false;fail('Ошибка статистики: '+(e?.message||e))}
+}
+function updateHud(){
+  const p=precip(),time=Math.floor(simT),mm=Math.floor(time/60),ss=time%60;
+  $('brief').textContent='T+ '+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0')+
+    ' · CAPE '+Math.round(sndInfo?.cape||0)+' Дж/кг · LCL '+(sndInfo?.lcl==null?'—':(sndInfo.lcl/1000).toFixed(1)+' км')+
+    ' · восходящий поток '+st.mw.toFixed(1)+' м/с · '+p[0];
+  const bar=$('prog').firstElementChild;
+  if(bar)bar.style.width=Math.min(100,simT/1800*100)+'%';
+  const vals={
+    t:mm+':'+String(ss).padStart(2,'0'),
+    w:st.mw.toFixed(1)+' м/с',
+    dn:st.dn.toFixed(1)+' м/с',
+    top:(st.top/1000).toFixed(2)+' км',
+    qg:(st.qg*1000).toFixed(3)+' г/кг',
+    tmp:st.T.toFixed(1)+' °C',
+    pre:p[0]+(p[1]?' · '+p[1].toFixed(1)+' мм/ч':''),
+    fl:String(flashes),
+    res:QP[S.qual]?.[0]||'—',
+    grid:P.grid===0?'300 м':'200 м',
+    eff:effSp.toFixed(1)+' шаг/с'
+  };
+  for(const k in vals){const el=$('d_'+k);if(el)el.textContent=vals[k]}
+}
+function tick(now){
+  const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
+  if(running){
+    if(playing){
+      acc+=dt*S.sp;
+      let count=0;
+      while(acc>=DTS&&count<2){
+        try{
+          const enc=dev.createCommandEncoder(),p=enc.beginComputePass();
+          stepSim(p);p.end();dev.queue.submit([enc.finish()]);
+          acc-=DTS;simT+=DTS;count++;
+        }catch(e){playing=false;fail('Ошибка шага модели: '+(e?.message||e));console.error(e);break}
+      }
+    }
+    if(now-hudAt>850){hudAt=now;updateStats()}
+    drawFrame(now);
+  }
+  requestAnimationFrame(tick);
+}
+async function initGPU(){
+  if(!navigator.gpu)throw new Error('Этот браузер не предоставляет WebGPU. Откройте приложение в браузере с поддержкой WebGPU.');
+  const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+  if(!adapter)throw new Error('Не удалось получить GPU-адаптер.');
+  dev=await adapter.requestDevice();
+  dev.lost.then(info=>{ready=false;running=false;fail('GPU-устройство потеряно: '+(info.message||info.reason||'неизвестная причина'))});
+  dev.addEventListener('uncapturederror',e=>fail('WebGPU: '+(e.error?.message||'ошибка GPU')));
+  ctx=cv.getContext('webgpu');
+  if(!ctx)throw new Error('Не удалось создать WebGPU-контекст.');
+  fmt=navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({device:dev,format:fmt,alphaMode:'opaque',usage:GPUTextureUsage.RENDER_ATTACHMENT});
+  PB=dev.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  RBUF=dev.createBuffer({size:48*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  ST=dev.createBuffer({size:64,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
+  RB=dev.createBuffer({size:64,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const tex=dev.createTexture({size:{width:256,height:256,depthOrArrayLayers:1},format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+  const noise=new Uint8Array(256*256*4);let state=0x1234abcd;
+  for(let i=0;i<256*256;i++){
+    state=(Math.imul(state,1664525)+1013904223)>>>0;
+    const v=(state>>>24)&255,j=i*4;
+    noise[j]=v;noise[j+1]=(v*73+41)&255;noise[j+2]=(v*151+17)&255;noise[j+3]=255;
+  }
+  dev.queue.writeTexture({texture:tex},noise,{bytesPerRow:256*4,rowsPerImage:256},{width:256,height:256,depthOrArrayLayers:1});
+  nzView=tex.createView();
+  nzSamp=dev.createSampler({addressModeU:'repeat',addressModeV:'repeat',magFilter:'linear',minFilter:'linear'});
+  resize();drawSnd();setMode('ground');
+  ready=true;$('go').disabled=false;$('go').textContent='Запустить симуляцию';
+  requestAnimationFrame(tick);
+}
+$('play').onclick=()=>{if(!running)return;playing=!playing;$('play').textContent=playing?'Пауза':'Продолжить'};
+$('cond').onclick=()=>{playing=false;$('setup').hidden=false;drawSnd()};
+addEventListener('resize',resize);
+drawSnd();
+initGPU().catch(e=>{ready=false;$('go').disabled=true;$('go').textContent='WebGPU недоступен';fail(e?.message||String(e));console.error(e)});

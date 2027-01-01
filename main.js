@@ -36,7 +36,7 @@ function draw(data){
  const img=ctx.createImageData(nx,nz),tmp=document.createElement("canvas");
  tmp.width=nx;tmp.height=nz;
  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
-  const i=(z*ny+y)*nx+x,q=Math.max(0,data[i*4+1]+data[i*4+2]),a=Math.min(1,q*1500),k=(z*nx+x)*4;
+  const i=(z*ny+y)*nx+x,q=Math.max(0,data[i*4+1]+data[i*4+2]),a=1-Math.exp(-q*5000),k=(z*nx+x)*4;
   img.data[k]=Math.round(15+190*a);img.data[k+1]=Math.round(22+205*a);img.data[k+2]=Math.round(30+220*a);img.data[k+3]=255;
  }
  tmp.getContext("2d").putImageData(img,0,0);
@@ -81,10 +81,13 @@ async function init(){
  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
   const i=(z*ny+y)*nx+x,h=y*dx,r2=(x-nx*.5)**2+(z-nz*.5)**2;
   const qsat=.0145*Math.exp(-.065*h/1000);
-  m0[i*4]=qsat*humidity;
+  const theta=thermal*Math.exp(-r2/(2*radius*radius))*Math.exp(-h/850);
+  // Initialize vapor at the requested relative humidity for the local parcel temperature.
+  // The warm thermal seed has a higher saturation mixing ratio than the environment.
+  m0[i*4]=qsat*humidity*Math.exp(0.06*theta);
   m0[i*4+3]=1e8;
   f0[i*4]=windX;f0[i*4+2]=windZ;
-  f0[i*4+3]=thermal*Math.exp(-r2/(2*radius*radius))*Math.exp(-h/850);
+  f0[i*4+3]=theta;
  }
  for(const b of fields)device.queue.writeBuffer(b,0,f0);
  for(const b of moisture)device.queue.writeBuffer(b,0,m0);

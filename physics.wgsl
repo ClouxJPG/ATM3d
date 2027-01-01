@@ -51,7 +51,9 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  out.w=adv.w+p.dt*0.015*lap;
  let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
  out.xyz*=1.0-p.dt*(p.damping*sponge+0.002);
- out.y+=p.dt*p.buoyancy*out.w;
+ // Moist-air buoyancy: thermal and water-vapour contributions,
+ // reduced by the weight of suspended liquid and ice.
+ out.y+=p.dt*p.buoyancy*(out.w+183.0*m.x-300.0*(m.y+m.z+m.w));
  // Environmental lapse is 8.5 K/km; a rising parcel cools relative to it.
  out.w-=0.0013*max(out.y,0.0)*p.dt;
  if(id.y==0u){out.y=max(out.y,0.0);}
@@ -65,7 +67,7 @@ fn pressureJacobi(@builtin(global_invocation_id) id:vec3<u32>) {
  let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);let i=index(x,y,z);
  let div=(at(x+1,y,z).x-at(x-1,y,z).x+at(x,y+1,z).y-at(x,y-1,z).y+at(x,y,z+1).z-at(x,y,z-1).z)*0.5*p.invDx;
  let sum=pressureIn[index(x-1,y,z)]+pressureIn[index(x+1,y,z)]+pressureIn[index(x,y-1,z)]+pressureIn[index(x,y+1,z)]+pressureIn[index(x,y,z-1)]+pressureIn[index(x,y,z+1)];
- pressureOut[i]=(sum-div*p.dx*p.dx)/6.0;
+ pressureOut[i]=(sum-(div/max(p.dt,0.0001))*p.dx*p.dx)/6.0;
 }
 @compute @workgroup_size(4,4,4)
 fn project(@builtin(global_invocation_id) id:vec3<u32>) {

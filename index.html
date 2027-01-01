@@ -670,3 +670,6 @@ $('cond').onclick=()=>{playing=false;$('setup').hidden=false;drawSnd()};
 addEventListener('resize',resize);
 drawSnd();
 initGPU().catch(e=>{ready=false;$('go').disabled=true;$('go').textContent='WebGPU недоступен';fail(e?.message||String(e));console.error(e)});
+</script>
+</body>
+</html>

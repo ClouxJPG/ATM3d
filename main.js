@@ -5,7 +5,7 @@ function status(s){statusEl.textContent=s}
 function resize(){const d=window.devicePixelRatio||1;canvas.width=Math.floor(canvas.clientWidth*d);canvas.height=Math.floor(canvas.clientHeight*d);if(solver)draw(solver.moistData)}
 window.addEventListener("resize",resize);
 function draw(data){if(!solver||!data)return;const {nx,ny,nz}=solver,y=Math.floor(ny*Number($("#level").value)/100),img=ctx.createImageData(nx,nz),tmp=document.createElement("canvas");tmp.width=nx;tmp.height=nz;for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const i=(z*ny+y)*nx+x,q=data[i*4+1]+data[i*4+2],a=Math.min(1,q*1500),k=(z*nx+x)*4;img.data[k]=Math.round(15+190*a);img.data[k+1]=Math.round(22+205*a);img.data[k+2]=Math.round(30+220*a);img.data[k+3]=255;}tmp.getContext("2d").putImageData(img,0,0);ctx.fillStyle="#05090e";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;ctx.drawImage(tmp,0,0,canvas.width,canvas.height)}
-function groups(pipeline,fi,fo,mi,mo,pi,po){return device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:solver.uniform}},{binding:1,resource:{buffer:solver.fields[fi]}},{binding:2,resource:{buffer:solver.fields[fo]}},{binding:3,resource:{buffer:solver.moisture[mi]}},{binding:4,resource:{buffer:solver.moisture[mo]}},{binding:5,resource:{buffer:solver.pressure[pi]}},{binding:6,resource:{buffer:solver.pressure[po]}}]})}
+function groups(pipeline,fi,fo,mi,mo,pi,po){return device.createBindGroup({layout:solver.bindLayout,entries:[{binding:0,resource:{buffer:solver.uniform}},{binding:1,resource:{buffer:solver.fields[fi]}},{binding:2,resource:{buffer:solver.fields[fo]}},{binding:3,resource:{buffer:solver.moisture[mi]}},{binding:4,resource:{buffer:solver.moisture[mo]}},{binding:5,resource:{buffer:solver.pressure[pi]}},{binding:6,resource:{buffer:solver.pressure[po]}}]})}
 function dispatch(pass,pipeline,group){pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(solver.nx/4),Math.ceil(solver.ny/4),Math.ceil(solver.nz/4))}
 async function init(){
  if(!navigator.gpu)throw Error("WebGPU недоступен. Нужен браузер с поддержкой WebGPU.");
@@ -23,8 +23,10 @@ async function init(){
  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const r2=(x-nx*.5)**2+(z-nz*.5)**2;if(y<5)f0[((z*ny+y)*nx+x)*4+3]=.8*Math.exp(-r2/100)*Math.exp(-y/4);}
  for(const b of fields)device.queue.writeBuffer(b,0,f0);for(const b of moisture)device.queue.writeBuffer(b,0,m0);for(const b of pressure)device.queue.writeBuffer(b,0,p0);
  const params=new ArrayBuffer(48),u=new DataView(params);[nx,ny,nz,count].forEach((v,i)=>u.setUint32(i*4,v,true));[dx,dt,1/dx,.8,.015,.7,.12,.7].forEach((v,i)=>u.setFloat32(16+i*4,v,true));device.queue.writeBuffer(uniform,0,params);
- const entries={};for(const name of ["advect","pressureJacobi","project","microphysics"]){entries[name]=device.createComputePipeline({layout:"auto",compute:{module,entryPoint:name}})}
- solver={nx,ny,nz,count,fields,moisture,pressure,uniform,pipelines:entries,moistData:m0,fi:0,mi:0,pi:0,step:0};
+ const bindLayout=device.createBindGroupLayout({entries:[{binding:0,visibility:GPUShaderStage.COMPUTE,buffer:{type:"uniform"}},{binding:1,visibility:GPUShaderStage.COMPUTE,buffer:{type:"read-only-storage"}},{binding:2,visibility:GPUShaderStage.COMPUTE,buffer:{type:"storage"}},{binding:3,visibility:GPUShaderStage.COMPUTE,buffer:{type:"read-only-storage"}},{binding:4,visibility:GPUShaderStage.COMPUTE,buffer:{type:"storage"}},{binding:5,visibility:GPUShaderStage.COMPUTE,buffer:{type:"read-only-storage"}},{binding:6,visibility:GPUShaderStage.COMPUTE,buffer:{type:"storage"}}]});
+ const pipelineLayout=device.createPipelineLayout({bindGroupLayouts:[bindLayout]});
+ const entries={};for(const name of ["advect","pressureJacobi","project","microphysics"]){entries[name]=device.createComputePipeline({layout:pipelineLayout,compute:{module,entryPoint:name}})}
+ solver={nx,ny,nz,count,fields,moisture,pressure,uniform,pipelines:entries,bindLayout,moistData:m0,fi:0,mi:0,pi:0,step:0};
  resize();draw(m0);status("GPU готов. Сетка "+nx+" × "+ny+" × "+nz+" · "+count.toLocaleString("ru-RU")+" ячеек.");$("#start").disabled=false;
 }
 async function tick(){if(!run)return;const s=solver,e=device.createCommandEncoder();let fo=1-s.fi,mo=1-s.mi;

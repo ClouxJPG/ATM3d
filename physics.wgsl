@@ -17,6 +17,11 @@ fn index(x:i32,y:i32,z:i32)->u32 {
 }
 fn at(x:i32,y:i32,z:i32)->vec4<f32>{return src[index(x,y,z)];}
 fn scalar(x:i32,y:i32,z:i32)->f32{return pressureIn[index(x,y,z)];}
+fn saturation(y:u32,theta:f32)->f32 {
+  let height=f32(y)*p.dx/1000.0;
+  let environmental=max(0.003,0.0145*exp(-0.065*height));
+  return environmental*exp(-0.06*clamp(theta,-15.0,15.0));
+}
 @compute @workgroup_size(4,4,4)
 fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
@@ -44,10 +49,11 @@ fn advect(@builtin(global_invocation_id) id:vec3<u32>) {
  at(i32(id.x),i32(id.y),i32(id.z)-1).w+at(i32(id.x),i32(id.y),i32(id.z)+1).w-6.0*src[i].w;
  var out=adv;
  out.w=adv.w+p.dt*0.015*lap;
- let zfrac=f32(id.y)/f32(p.ny-1u);
  let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
  out.xyz*=1.0-p.dt*(p.damping*sponge+0.002);
  out.y+=p.dt*p.buoyancy*out.w;
+ // Environmental lapse is 8.5 K/km; a rising parcel cools relative to it.
+ out.w-=0.0013*max(out.y,0.0)*p.dt;
  if(id.y==0u){out.y=max(out.y,0.0);}
  if(id.y==p.ny-1u){out.y=min(out.y,0.0);}
  dst[i]=out;
@@ -74,17 +80,18 @@ fn project(@builtin(global_invocation_id) id:vec3<u32>) {
 fn microphysics(@builtin(global_invocation_id) id:vec3<u32>) {
  if(id.x>=p.nx||id.y>=p.ny||id.z>=p.nz){return;}
  let i=index(i32(id.x),i32(id.y),i32(id.z));
- var m=moistIn[i];let theta=src[i].w;
- let saturation=max(0.001,0.012*exp(-0.055*f32(id.y)*p.dx/1000.0));
- let excess=max(0.0,m.x-saturation);
- let cond=min(m.x,excess*p.condensation*p.dt);
+ var m=moistIn[i];var theta=src[i].w;
+ let qsat=saturation(id.y,theta);
+ let excess=max(0.0,m.x-qsat);
+ let cond=min(m.x,excess*max(p.condensation,0.0)*p.dt);
  m.x-=cond;m.y+=cond;
+ // Latent heat release feeds back into parcel buoyancy.
+ theta+=cond*2500.0;
  let rain=max(0.0,m.y-0.001)*p.autoconv*p.dt;
  m.y-=rain;m.z+=rain;
- let evap=min(m.z,max(0.0,saturation-m.x)*0.08*p.dt);
+ let evap=min(m.z,max(0.0,qsat-m.x)*0.08*p.dt);
  m.z-=evap;m.x+=evap;
  let sponge=smoothstep(0.78,1.0,max(abs(f32(id.x)/f32(p.nx-1u)*2.0-1.0),abs(f32(id.z)/f32(p.nz-1u)*2.0-1.0)));
  m*=1.0-0.05*sponge*p.dt;
  moistOut[i]=max(m,vec4<f32>(0.0));
-
 }

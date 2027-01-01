@@ -431,7 +431,24 @@ function buildSim(){
 function run(p,names){for(const n of names){p.setPipeline(PL[n]);p.setBindGroup(0,bg);p.dispatchWorkgroups(n==='probe'?1:wg)}}
 function pressure(p){run(p,['div']);for(let i=0;i<15;i++)run(p,['jab','jba']);run(p,['proj'])}
 function stepSim(p){run(p,['buoy','adv','mc','micro']);pressure(p)}
+function stopSimulation(){
+  running=false;
+  playing=false;
+  acc=0;
+  simT=0;
+  snowCov=0;
+  wetCov=0;
+  flashT=-9;
+  flashes=0;
+  nextFlash=3;
+  st={mw:0,top:0,cw:0,qg:0,dn:0,T:P.t,ux:0,uz:0,qr:0,qn:0,qgp:0};
+  fl={x:0,y:3,z:6,cg:1,pow:1,pts:[],dist:5};
+  if(g2)g2.clearRect(0,0,fx.width,fx.height);
+  const play=$('play');
+  if(play)play.textContent='Продолжить';
+}
 function startSim(){
+  stopSimulation();
   P.n=cl(Math.round(P.n),1,8);
   P.spread=cl(P.spread,1,9);
   if(inputs.n){inputs.n.i.value=P.n;inputs.n.show()}
@@ -506,7 +523,7 @@ sect('Данные модели',false,d=>{const gg=document.createElement('div'
   [['t','Время модели'],['w','Макс. восходящий поток'],['dn','Макс. нисходящий поток'],['top','Вершина облака'],['qg','Макс. крупа/град в воздухе'],['tmp','Температура у земли в центре'],['pre','Осадки у земли в центре'],['fl','Молний'],['res','Картинка'],['grid','Сетка'],['eff','Скорость расчёта']]
    .forEach(([k,l])=>gg.insertAdjacentHTML('beforeend',`<span>${l}</span><span id="d_${k}">–</span>`));d.appendChild(gg)});
 side.querySelector('#x').onclick=()=>side.hidden=true;$('cfg').onclick=()=>side.hidden=!side.hidden;
-$('cond').onclick=()=>{playing=false;$('setup').hidden=false;drawSnd()};
+$('cond').onclick=()=>{stopSimulation();$('setup').hidden=false;drawSnd()};
 const toggleUI=()=>document.body.classList.toggle('hide');$('eye').onclick=toggleUI;
 addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='h'||e.key=='H')toggleUI();if(e.key==' '){e.preventDefault();$('play').click()}});
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Пауза':'Продолжить'};
